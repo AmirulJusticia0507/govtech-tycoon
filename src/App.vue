@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useGameStore } from './stores/useGameStore'
+import IndonesiaWorld from './components/IndonesiaWorld.vue'
 
 const game = useGameStore()
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
@@ -10,6 +11,8 @@ const trafficLine = computed(() => game.trafficHistory.map((value, index) => `${
 const satisfactionLine = computed(() => game.satisfactionHistory.map((value, index) => `${(index / (game.satisfactionHistory.length - 1)) * 100},${100 - value}`).join(' '))
 const activeServiceCount = computed(() => game.services.filter((service) => service.status === 'online').length)
 const regionLevelLabel = (level: string) => ({ pusat: 'PEMERINTAH PUSAT', provinsi: 'PEMERINTAH PROVINSI', kabupaten: 'PEMERINTAH KABUPATEN', kota: 'PEMERINTAH KOTA' })[level as 'pusat' | 'provinsi' | 'kabupaten' | 'kota']
+// World-detail state is managed by the store; UI integration for the 38-province drill-down
+// can consume these values when the feature is promoted into the main layout.
 
 function keyHandler(event: KeyboardEvent): void {
   if (event.code === 'Space' && (event.target as HTMLElement).tagName !== 'BUTTON') {
@@ -18,7 +21,10 @@ function keyHandler(event: KeyboardEvent): void {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', keyHandler))
+onMounted(() => {
+  window.addEventListener('keydown', keyHandler)
+  void game.loadWorld()
+})
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', keyHandler)
   game.setSpeed(0)
@@ -53,7 +59,7 @@ onBeforeUnmount(() => {
       </header>
 
       <div class="content">
-        <section class="welcome-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> RABU, 18 MARET 2026 <span class="eyebrow-sep">/</span> SIKLUS {{ String(Math.floor((game.day - 1) / 90) + 1).padStart(2, '0') }}</div><h1>Command <span>Center</span></h1><p>Pantau kesehatan ekosistem digital kota secara real-time.</p></div><div class="welcome-actions"><button class="outline-button"><span>↗</span> Unduh laporan</button><button class="primary-button" @click="game.integrateService('perizinan')"><span>＋</span> Integrasi baru</button></div></section>
+        <section class="welcome-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> RABU, 18 MARET 2026 <span class="eyebrow-sep">/</span> SIKLUS {{ String(Math.floor((game.day - 1) / 90) + 1).padStart(2, '0') }}</div><h1>Command <span>Center</span></h1><p>Pantau kesehatan ekosistem digital kota secara real-time.</p></div><div class="welcome-actions"><button class="outline-button"><span>↗</span> Unduh laporan</button><button class="outline-button" @click="game.buyServer()"><span>＋</span> Beli server</button><button class="primary-button" @click="game.integrateService('perizinan')"><span>＋</span> Integrasi baru</button></div></section>
 
         <section class="metrics-grid" aria-label="Metrik utama">
           <article class="metric-card satisfaction-card"><div class="metric-top"><span class="metric-label">INDEKS KEPUASAN MASYARAKAT</span><span class="metric-symbol">◎</span></div><div class="metric-value">{{ game.satisfaction }}<small>/100</small><span class="trend positive">↗ 2,4%</span></div><div class="metric-foot"><span class="status-pill healthy"><i></i> Sangat baik</span><span>dibanding bulan lalu</span></div><svg class="sparkline green" viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true"><polyline :points="satisfactionLine"/></svg></article>
@@ -62,7 +68,7 @@ onBeforeUnmount(() => {
           <article class="metric-card availability-card"><div class="metric-top"><span class="metric-label">KETERSEDIAAN SISTEM</span><span class="metric-symbol">⌁</span></div><div class="metric-value">99,98<small>%</small><span class="trend positive">↗ 0,04%</span></div><div class="metric-foot"><span class="metric-note">SLA tercapai</span><span class="status-pill healthy"><i></i> Stabil</span></div><div class="uptime-bars"><i v-for="n in 30" :key="n" :class="n === 8 || n === 21 ? 'uptime-warn' : ''"></i></div></article>
         </section>
 
-        <section class="panel indonesia-panel" id="indonesia-map">
+        <section class="panel indonesia-panel" id="regional-map-legacy">
           <div class="panel-heading"><div><div class="section-kicker">PETA KEWENANGAN NASIONAL · SIMULASI</div><h2>Indonesia digital <span class="service-total">38 PROVINSI</span></h2></div><div class="map-level-key"><span><i class="level-key-dot national"></i>Pusat</span><span><i class="level-key-dot province"></i>Provinsi</span><span class="map-fiction-note">Skenario fiktif · bukan pejabat aktual</span></div></div>
           <div class="indonesia-map-layout">
             <div class="island-map" aria-label="Peta skematik Indonesia; pilih marker untuk melihat wilayah">
@@ -76,6 +82,8 @@ onBeforeUnmount(() => {
           </div>
           <div class="map-footer"><span><i class="footer-pulse"></i> PUSAT → PROVINSI → KABUPATEN/KOTA</span><span>Pilih marker untuk melihat pemimpin & mandat</span><button class="text-action">Lihat semua wilayah <span>→</span></button></div>
         </section>
+
+        <IndonesiaWorld />
 
         <section class="middle-grid">
           <article class="panel topology-panel" id="topology">
@@ -91,7 +99,7 @@ onBeforeUnmount(() => {
               <div class="network-node agency-node node-transport"><span class="node-symbol">⇄</span><span class="node-name">DISHUB</span><i class="node-state"></i></div>
               <div class="network-node agency-node node-tax"><span class="node-symbol">▣</span><span class="node-name">BAPENDA</span><i class="node-state"></i></div>
               <div class="hub-node"><span class="hub-orbit orbit-one"></span><span class="hub-orbit orbit-two"></span><div class="hub-core"><span>✳</span></div><strong>DATA HUB</strong><small>ESB · v2.4.1</small></div>
-              <div class="canvas-caption"><span>INTEGRASI AKTIF <b>4/6</b></span><span>LATENSI RATA-RATA <b>24 ms</b></span></div>
+              <div class="canvas-caption"><span>INTEGRASI AKTIF <b>{{ game.services.filter((service) => service.isIntegrated).length }}/{{ game.services.length }}</b></span><span>LATENSI RATA-RATA <b>24 ms</b></span></div>
             </div>
             <div class="topology-footer"><span><i class="footer-pulse"></i> Sinkronisasi terakhir {{ game.formattedTime }} WIB</span><button class="text-action">Lihat infrastruktur <span>→</span></button></div>
           </article>
@@ -114,6 +122,6 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <aside class="right-rail"><div class="rail-top"><span class="rail-label">SIMULASI</span><div class="simulation-clock"><span class="clock-dot" :class="{ paused: game.speed === 0 }"></span>{{ game.speed === 0 ? 'DIJEDA' : 'BERJALAN' }}</div></div><div class="clock-display"><span>WAKTU DALAM GAME</span><strong>{{ game.formattedTime }}<small> WIB</small></strong><div class="game-date"><span>◷</span> HARI {{ String(game.day).padStart(2, '0') }}, TAHUN 2026</div></div><div class="speed-control"><div class="control-label">KECEPATAN SIMULASI <span>SPACE</span></div><div class="speed-buttons"><button v-for="option in [0, 1, 2, 4] as const" :key="option" :class="{ selected: game.speed === option }" @click="game.setSpeed(option)">{{ option === 0 ? 'Ⅱ' : `${option}×` }}</button></div></div><div class="rail-divider"></div><div class="rail-status"><div class="rail-section-title">STATUS OPERASIONAL <button>···</button></div><div class="status-row"><span><i class="status-bullet green-bullet"></i> Layanan aktif</span><strong>{{ activeServiceCount }}<small> / {{ game.services.length }}</small></strong></div><div class="status-row"><span><i class="status-bullet blue-bullet"></i> Server online</span><strong>{{ game.servers.length }}<small> node</small></strong></div><div class="status-row"><span><i class="status-bullet amber-bullet"></i> Insiden terbuka</span><strong>{{ game.incidents.length.toString().padStart(2, '0') }}<small> tiket</small></strong></div></div><div class="rail-divider"></div><div class="capacity-section"><div class="rail-section-title">KAPASITAS INFRASTRUKTUR <span>⋯</span></div><div v-for="server in game.servers" :key="server.id" class="capacity-item"><div class="capacity-head"><span><i class="server-indicator" :class="server.currentLoad > 75 ? 'warn' : ''"></i>{{ server.name }}</span><strong>{{ server.currentLoad }}%</strong></div><div class="capacity-bar"><i :class="server.currentLoad > 75 ? 'bar-warn' : ''" :style="{ width: `${server.currentLoad}%` }"></i></div><div class="capacity-meta"><span>{{ server.location }}</span><span>{{ server.health }}% health</span></div></div><div class="capacity-note"><span>↗</span><div><strong>Headroom tersedia</strong><small>{{ compactNumber(game.servers.reduce((sum, server) => sum + server.capacityRps, 0) - game.totalRequests) }} req/s kapasitas tersisa</small></div></div></div><div class="rail-divider"></div><div class="budget-rail"><div class="rail-section-title">RINGKASAN ANGGARAN <button>···</button></div><div class="budget-rail-main"><span>Saldo tersedia</span><strong>{{ compactMoney(game.budgetBalance) }}</strong></div><div class="budget-rail-item"><span>Pengeluaran hari ini</span><strong class="expense">− {{ compactMoney(game.dailyOperatingCost) }}</strong></div><div class="budget-rail-item"><span>Proyeksi akhir kuartal</span><strong>{{ compactMoney(Math.max(0, game.budgetBalance - game.dailyOperatingCost * (90 - (game.day % 90)))) }}</strong></div><button class="budget-detail">Buka laporan keuangan <span>→</span></button></div><div class="rail-footer"><span class="secure-badge">◈</span><span>SECURE CONNECTION<small>TLS 1.3 · ENKRIPSI AKTIF</small></span><i class="secure-dot"></i></div></aside>
+    <aside class="right-rail"><div class="rail-top"><span class="rail-label">SIMULASI</span><div class="simulation-clock"><span class="clock-dot" :class="{ paused: game.speed === 0 }"></span>{{ game.speed === 0 ? 'DIJEDA' : 'BERJALAN' }}</div></div><div class="clock-display"><span>WAKTU DALAM GAME</span><strong>{{ game.formattedTime }}<small> WIB</small></strong><div class="game-date"><span>◷</span> HARI {{ String(game.day).padStart(2, '0') }}, TAHUN 2026</div></div><div class="speed-control"><div class="control-label">KECEPATAN SIMULASI <span>SPACE</span></div><div class="speed-buttons"><button v-for="option in [0, 1, 2, 4] as const" :key="option" :class="{ selected: game.speed === option }" @click="game.setSpeed(option)">{{ option === 0 ? 'Ⅱ' : `${option}×` }}</button></div></div><div class="rail-divider"></div><div class="rail-status"><div class="rail-section-title">STATUS OPERASIONAL <button>···</button></div><div class="status-row"><span><i class="status-bullet green-bullet"></i> Layanan aktif</span><strong>{{ activeServiceCount }}<small> / {{ game.services.length }}</small></strong></div><div class="status-row"><span><i class="status-bullet blue-bullet"></i> Server online</span><strong>{{ game.servers.length }}<small> node</small></strong></div><div class="status-row"><span><i class="status-bullet amber-bullet"></i> Insiden terbuka</span><strong>{{ game.incidents.length.toString().padStart(2, '0') }}<small> tiket</small></strong></div></div><div class="rail-divider"></div><div class="capacity-section"><div class="rail-section-title">KAPASITAS INFRASTRUKTUR <span>⋯</span></div><div v-for="server in game.servers" :key="server.id" class="capacity-item"><div class="capacity-head"><span><i class="server-indicator" :class="server.currentLoad > 90 ? 'critical' : server.currentLoad > 75 ? 'warn' : ''"></i>{{ server.name }}</span><strong>{{ server.currentLoad }}%</strong></div><div class="capacity-bar"><i :class="server.currentLoad > 90 ? 'bar-critical' : server.currentLoad > 75 ? 'bar-warn' : ''" :style="{ width: `${server.currentLoad}%` }"></i></div><div class="capacity-meta"><span>{{ server.location }}</span><span>{{ server.health }}% health</span></div></div><div class="capacity-note"><span>↗</span><div><strong>Headroom tersedia</strong><small>{{ compactNumber(game.servers.reduce((sum, server) => sum + server.capacityRps, 0) - game.totalRequests) }} req/s kapasitas tersisa</small></div></div></div><div class="rail-divider"></div><div class="budget-rail"><div class="rail-section-title">RINGKASAN ANGGARAN <button>···</button></div><div class="budget-rail-main"><span>Saldo tersedia</span><strong>{{ compactMoney(game.budgetBalance) }}</strong></div><div class="budget-rail-item"><span>Pengeluaran hari ini</span><strong class="expense">− {{ compactMoney(game.dailyOperatingCost) }}</strong></div><div class="budget-rail-item"><span>Proyeksi akhir kuartal</span><strong>{{ compactMoney(Math.max(0, game.budgetBalance - game.dailyOperatingCost * (90 - (game.day % 90)))) }}</strong></div><button class="budget-detail">Buka laporan keuangan <span>→</span></button></div><div class="rail-footer"><span class="secure-badge">◈</span><span>SECURE CONNECTION<small>TLS 1.3 · ENKRIPSI AKTIF</small></span><i class="secure-dot"></i></div></aside>
   </main>
 </template>

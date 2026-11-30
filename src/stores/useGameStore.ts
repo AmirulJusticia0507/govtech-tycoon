@@ -1,8 +1,10 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { processTick } from '../engine/tickProcessor'
 import { canRegionPerform } from '../engine/authorityRules'
-import type { ActivityEntry, AgencyService, GameState, GovernmentRegion, IncidentEvent, ServerNode } from '../types/game'
+import { parseAdministrativeData } from '../engine/worldData'
+import { advanceNpcAgents, createNpcAgents, findAreaBreadcrumb } from '../engine/npcMovement'
+import type { ActivityEntry, AdministrativeArea, AgencyService, GameState, GovernmentRegion, IncidentEvent, NpcAgent, ServerNode } from '../types/game'
 
 const initialServices: AgencyService[] = [
   { id: 'dukcapil', regionId: 'dki', name: 'Kependudukan', acronym: 'DUK', category: 'Identitas warga', demandRps: 148, satisfactionScore: 94, isDigitized: true, isIntegrated: true, status: 'online' },
@@ -65,6 +67,15 @@ const initialLog: ActivityEntry[] = [
   { id: 1, time: '08:12', message: 'Perizinan belum terhubung ke Data Hub', type: 'warning' },
 ]
 
+const regionProvinceCode: Record<string, string> = {
+  pusat: 'ID', aceh: '11', sumut: '12', sumbar: '13', riau: '14', jambi: '15', sumsel: '16', bengkulu: '17', lampung: '18', babel: '19', kepri: '21', dki: '31',
+  jabar: '32', jateng: '33', diy: '34', jatim: '35', banten: '36', bali: '51', ntb: '52', ntt: '53', kalbar: '61', kalteng: '62', kalsel: '63',
+  kaltim: '64', kaltara: '65', sulut: '71', sulteng: '72', sulsel: '73', sultra: '74', gorontalo: '75', sulbar: '76', maluku: '81', malut: '82',
+  papbar: '91', 'papbar-daya': '92', papua: '94', 'papua-selatan': '95', 'papua-tengah': '96', 'papua-pegunungan': '97',
+}
+
+const regionDataBase = 'https://raw.githubusercontent.com/dhanyyudi/wilayah-id/v1.0.2/data-region-id'
+
 function addLog(entries: ActivityEntry[], entry: ActivityEntry): ActivityEntry[] {
   return [entry, ...entries].slice(0, 8)
 }
@@ -84,6 +95,18 @@ export const useGameStore = defineStore('game', () => {
   const servers = ref<ServerNode[]>(initialServers)
   const regions = ref<GovernmentRegion[]>(initialRegions)
   const selectedRegionId = ref('dki')
+  const administrativeAreas = shallowRef<AdministrativeArea[]>([])
+  const administrativeIndex = shallowRef(new Map<string, AdministrativeArea>())
+  const childrenByParent = shallowRef(new Map<string, AdministrativeArea[]>())
+  const selectedAreaCode = ref('31')
+  const npcs = shallowRef<NpcAgent[]>([])
+  const worldLoading = ref(false)
+  const worldError = ref('')
+  const worldReady = computed(() => administrativeAreas.value.length > 0)
+  const areasLoaded = computed(() => administrativeAreas.value.length)
+  const areaChildren = computed(() => childrenByParent.value.get(selectedAreaCode.value) ?? [])
+  const selectedArea = computed(() => administrativeIndex.value.get(selectedAreaCode.value))
+  const areaBreadcrumb = computed(() => findAreaBreadcrumb(selectedAreaCode.value, administrativeIndex.value))
   const services = ref<AgencyService[]>(initialServices)
   const incidents = ref<IncidentEvent[]>([])
   const trafficHistory = ref([38, 42, 39, 48, 45, 55, 52, 61, 58, 68, 65, 74, 70, 79, 77, 86, 82, 92, 90, 99, 94, 108, 103, 115, 112, 126, 121, 137, 131, 146])
@@ -118,6 +141,11 @@ export const useGameStore = defineStore('game', () => {
     servers.value = result.servers
     services.value = result.services
     incidents.value = result.incidents
+    if (worldReady.value) {
+      const movement = advanceNpcAgents(npcs.value, administrativeAreas.value, seed.value)
+      npcs.value = movement.agents
+      seed.value = movement.seed
+    }
     if (result.newIncident) log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: result.newIncident.title, type: 'warning' })
     if (result.dayClosed) {
       trafficHistory.value = [...trafficHistory.value.slice(1), Math.round(result.totalRequests / 5)]
@@ -143,17 +171,91 @@ export const useGameStore = defineStore('game', () => {
     log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: `${service.name} terhubung ke Data Hub`, type: 'success' })
   }
 
+  function buyServer(): void {
+    const cost = 2_500_000_000
+    if (budgetBalance.value < cost) return
+    budgetBalance.value -= cost
+    const index = servers.value.length + 1
+    servers.value = [
+      ...servers.value,
+      {
+        id: `dc-${index}`,
+        name: `Server Tambahan ${index}`,
+        location: 'Zona cloud · node baru',
+        capacityRps: 420,
+        currentLoad: 0,
+        health: 100,
+        securityLevel: 90,
+        powerUsageKw: 10.2,
+      },
+    ]
+    log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: `Aset server baru ditambahkan ke infrastruktur`, type: 'success' })
+  }
+
   function resolveIncident(id: string): void {
     incidents.value = incidents.value.filter((incident) => incident.id !== id)
   }
 
   function selectRegion(id: string): void {
-    if (regions.value.some((region) => region.id === id)) selectedRegionId.value = id
+    if (regions.value.some((region) => region.id === id)) {
+      selectedRegionId.value = id
+      selectedAreaCode.value = regionProvinceCode[id] ?? '31'
+    }
+  }
+
+  function selectArea(code: string): void {
+    const area = administrativeIndex.value.get(code)
+    if (!area) return
+    selectedAreaCode.value = code
+    let province = area
+    while (province.level !== 'province' && province.parentCode) {
+      const parent = administrativeIndex.value.get(province.parentCode)
+      if (!parent) break
+      province = parent
+    }
+    const region = regions.value.find((item) => regionProvinceCode[item.id] === province.code)
+    if (region) selectedRegionId.value = region.id
+  }
+
+  function upOneLevel(): void {
+    const parentCode = selectedArea.value?.parentCode
+    if (parentCode) selectArea(parentCode)
+  }
+
+  async function loadWorld(): Promise<void> {
+    if (worldLoading.value || worldReady.value) return
+    worldLoading.value = true
+    worldError.value = ''
+    try {
+      const files = await Promise.all(['provinces', 'regencies', 'districts', 'villages'].map(async (file) => {
+        const response = await fetch(`${regionDataBase}/${file}.csv`)
+        if (!response.ok) throw new Error(`Dataset ${file} gagal dimuat (${response.status}).`)
+        return response.text()
+      }))
+      const areas = parseAdministrativeData({ provinces: files[0], regencies: files[1], districts: files[2], villages: files[3] })
+      const index = new Map(areas.map((area) => [area.code, area]))
+      const children = new Map<string, AdministrativeArea[]>()
+      for (const area of areas) {
+        if (area.parentCode) children.set(area.parentCode, [...(children.get(area.parentCode) ?? []), area])
+      }
+      administrativeAreas.value = areas
+      administrativeIndex.value = index
+      childrenByParent.value = children
+      const initialized = createNpcAgents(areas, seed.value)
+      npcs.value = initialized.agents
+      seed.value = initialized.seed
+    } catch (error) {
+      worldError.value = error instanceof Error ? error.message : 'Data wilayah tidak dapat dimuat.'
+    } finally {
+      worldLoading.value = false
+    }
   }
 
   return {
     day, hour, speed, satisfaction, totalRequests, errorRate, seed, budgetBalance, dailyOperatingCost,
-    quarterlyBaseBudget, lastDailyNet, servers, regions, selectedRegionId, selectedRegion, services, incidents, trafficHistory,
-    satisfactionHistory, log, budget, formattedTime, setSpeed, integrateService, resolveIncident, selectRegion,
+    quarterlyBaseBudget, lastDailyNet, servers, regions, selectedRegionId, selectedRegion, administrativeAreas, areasLoaded,
+    selectedAreaCode, selectedArea, areaChildren, areaBreadcrumb, npcs, worldLoading, worldError, worldReady,
+    services, incidents, trafficHistory, satisfactionHistory, log, budget, formattedTime,
+    setSpeed, integrateService, buyServer, resolveIncident, selectRegion, selectArea, upOneLevel, loadWorld,
   }
 })

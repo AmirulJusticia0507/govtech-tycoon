@@ -18,13 +18,13 @@ Roadmap ini mencatat urutan implementasi. Item dicentang setelah perubahan benar
 
 ## Fase 3: Command Center MVP
 
-- [ ] Bangun layout HUD, peta/topologi, panel tiket dan insiden, serta dock aksi.
+- [x] Bangun layout HUD, peta/topologi, panel tiket dan insiden, serta dock aksi.
 - [x] Buat peta Indonesia interaktif dengan 38 provinsi, profil pemimpin simulasi, APBD, IKM, dan mandat kewenangan.
 - [x] Batasi aksi integrasi layanan menggunakan kewenangan dan anggaran wilayah pemilik layanan.
-- [ ] Tampilkan instansi dan server dengan indikator status beban yang konsisten.
-- [ ] Tambahkan aksi pembelian aset dan integrasi instansi.
-- [ ] Tambahkan kontrol `Pause`, `1x`, `2x`, `4x` dengan satu lifecycle timer yang bersih.
-- [ ] Tampilkan tren trafik dan IKM 30 hari terakhir.
+- [x] Tampilkan instansi dan server dengan indikator status beban yang konsisten.
+- [x] Tambahkan aksi pembelian aset dan integrasi instansi.
+- [x] Tambahkan kontrol `Pause`, `1x`, `2x`, `4x` dengan satu lifecycle timer yang bersih.
+- [x] Tampilkan tren trafik dan IKM 30 hari terakhir.
 
 ## Fase 4: Insiden dan Progression
 

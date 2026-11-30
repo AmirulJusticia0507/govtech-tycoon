@@ -65,7 +65,7 @@ export interface ActivityEntry {
 }
 
 export type AuthorityLevel = 'pusat' | 'provinsi' | 'kabupaten' | 'kota'
-export type AdministrativeLevel = 'province' | 'regency' | 'district' | 'village'
+export type AdministrativeLevel = 'country' | 'province' | 'regency' | 'district' | 'village'
 
 export interface AdministrativeArea {
   code: string
@@ -73,7 +73,12 @@ export interface AdministrativeArea {
   name: string
   level: AdministrativeLevel
   type: string
-  population?: number
+  leaderTitle: string
+  leaderName: string
+  authority: string[]
+  budget: number
+  satisfaction: number
+  priorityWeight: 1
   x: number
   y: number
 }
