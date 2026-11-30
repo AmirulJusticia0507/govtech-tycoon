@@ -1,4 +1,11 @@
 import type { AgencyService, GameState, IncidentEvent, ServerNode } from '../types/game'
+import {
+  advanceDay,
+  advanceHour,
+  applyDailyOperatingCost,
+  applyQuarterlyBudget,
+  isQuarterClosed,
+} from './economyCalculator'
 
 export interface TickResult {
   day: number
@@ -17,14 +24,14 @@ export interface TickResult {
   quarterClosed: boolean
 }
 
-function nextRandom(seed: number): { seed: number; value: number } {
+export function nextRandom(seed: number): { seed: number; value: number } {
   const nextSeed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
   return { seed: nextSeed, value: nextSeed / 4294967296 }
 }
 
 export function processTick(state: GameState): TickResult {
-  const hour = (state.hour + 1) % 24
-  const day = state.day + (hour === 0 ? 1 : 0)
+  const { hour, dayRolledOver } = advanceHour(state.hour)
+  const day = advanceDay(state.day, dayRolledOver)
   const peak = hour >= 8 && hour <= 17 ? 1.45 : hour >= 18 && hour <= 21 ? 1.15 : 0.55
   const totalRequests = Math.round(state.services.reduce((sum, service) => sum + service.demandRps * peak * (service.isIntegrated ? 1 : 1.35), 0))
   const activeCapacity = state.servers.reduce((sum, server) => sum + server.capacityRps, 0)
@@ -48,16 +55,17 @@ export function processTick(state: GameState): TickResult {
     seed = random.seed
     if (random.value > 0.72) newIncident = { id: `incident-${day}-${hour}`, title: 'Lonjakan trafik layanan', description: 'Antrean permintaan warga meningkat di atas ambang operasional.', severity: 'medium', timeRemainingTicks: 8, impactPerTick: 0.8 }
   }
-  const quarterClosed = day !== state.day && day % 90 === 0
+  const dayClosed = day !== state.day
+  const quarterClosed = isQuarterClosed(day, state.day)
   const satisfaction = Math.max(0, Math.min(100, Math.round(services.reduce((sum, service) => sum + service.satisfactionScore, 0) / services.length - incidents.reduce((sum, incident) => sum + incident.impactPerTick, 0))))
-  const dailyNet = day !== state.day ? -state.budget.dailyOperatingCost : state.budget.lastDailyNet
-  let budgetBalance = state.budget.balance + (day !== state.day ? dailyNet : 0)
-  if (quarterClosed) budgetBalance += state.budget.quarterlyBaseBudget * (0.5 + satisfaction / 100)
+  const dailyNet = dayClosed ? -state.budget.dailyOperatingCost : state.budget.lastDailyNet
+  let budgetBalance = dayClosed ? applyDailyOperatingCost(state.budget.balance, state.budget.dailyOperatingCost) : state.budget.balance
+  if (quarterClosed) budgetBalance = applyQuarterlyBudget(budgetBalance, state.budget.quarterlyBaseBudget, satisfaction)
 
   return {
     day, hour, satisfaction, totalRequests, errorRate, seed, budgetBalance,
-    lastDailyNet: day !== state.day ? dailyNet : state.budget.lastDailyNet,
+    lastDailyNet: dayClosed ? dailyNet : state.budget.lastDailyNet,
     servers, services, incidents: newIncident ? [...incidents, newIncident] : incidents,
-    ...(newIncident ? { newIncident } : {}), dayClosed: day !== state.day, quarterClosed,
+    ...(newIncident ? { newIncident } : {}), dayClosed, quarterClosed,
   }
 }

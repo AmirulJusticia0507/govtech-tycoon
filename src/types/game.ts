@@ -65,6 +65,27 @@ export interface ActivityEntry {
 }
 
 export type AuthorityLevel = 'pusat' | 'provinsi' | 'kabupaten' | 'kota'
+export type AdministrativeLevel = 'province' | 'regency' | 'district' | 'village'
+
+export interface AdministrativeArea {
+  code: string
+  parentCode: string | null
+  name: string
+  level: AdministrativeLevel
+  type: string
+  population?: number
+  x: number
+  y: number
+}
+
+export interface NpcAgent {
+  id: string
+  currentAreaCode: string
+  destinationCode: string
+  route: string[]
+  x: number
+  y: number
+}
 
 export interface GovernmentRegion {
   id: string
