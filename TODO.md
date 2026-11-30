@@ -19,7 +19,8 @@ Roadmap ini mencatat urutan implementasi. Item dicentang setelah perubahan benar
 ## Fase 3: Command Center MVP
 
 - [x] Bangun layout HUD, peta/topologi, panel tiket dan insiden, serta dock aksi.
-- [x] Buat peta Indonesia interaktif dengan 38 provinsi, profil pemimpin simulasi, APBD, IKM, dan mandat kewenangan.
+- [x] Muat seluruh 38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 desa/kelurahan dengan pemimpin, mandat, APBD/IKM skenario.
+- [x] Gerakkan NPC secara deterministik melintasi hirarki wilayah dengan bobot prioritas setara.
 - [x] Batasi aksi integrasi layanan menggunakan kewenangan dan anggaran wilayah pemilik layanan.
 - [x] Tampilkan instansi dan server dengan indikator status beban yang konsisten.
 - [x] Tambahkan aksi pembelian aset dan integrasi instansi.

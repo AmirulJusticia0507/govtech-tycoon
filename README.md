@@ -7,6 +7,7 @@ Game simulasi manajemen infrastruktur digital dan layanan publik (*GovTech Tycoo
 
 - Dashboard Command Center responsif dengan topologi jaringan, metrik, layanan, anggaran, dan aktivitas sistem.
 - Peta skematik interaktif 38 provinsi, profil pemimpin simulasi, mandat wilayah, IKM, dan APBD per wilayah.
+- Hierarki 91.599 provinsi/kabupaten-kota/kecamatan/desa-kelurahan dengan navigasi bertingkat dan 24 NPC yang menjelajah semua wilayah berbobot sama.
 - Aturan otoritas pusat/provinsi/daerah untuk kebijakan nasional, jaringan antarprovinsi, dan layanan lokal.
 - Simulasi tick per jam dengan kontrol `Pause`, `1x`, `2x`, dan `4x`.
 - Integrasi layanan Data Hub, kapasitas server, IKM, insiden sederhana, dan perubahan anggaran periodik.
@@ -43,3 +44,5 @@ Pemeriksaan tipe TypeScript:
 ```bash
 npm run type-check
 ```
+
+Data kode dan nama wilayah dimuat dari rilis [wilayah-id v1.0.2](https://github.com/dhanyyudi/wilayah-id/tree/v1.0.2), yang merujuk kode wilayah Kemendagri 2025. Aplikasi memerlukan internet saat pertama kali memuat data. Posisi kecamatan, desa, dan NPC adalah koordinat simulasi untuk gameplay, bukan batas atau peta geospasial resmi. Nama pemimpin, APBD, dan IKM di bawah provinsi adalah data fiktif skenario.

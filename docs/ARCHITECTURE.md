@@ -40,9 +40,13 @@ Semua tipe berikut didefinisikan eksplisit di `src/types/`, tanpa `any`.
 
 ### Hierarki wilayah dan kewenangan
 
-`GovernmentRegion` memodelkan Pemerintah Pusat dan provinsi; `parentId` menyiapkan relasi ke kabupaten/kota. Setiap wilayah memegang pemimpin berdasarkan jabatan, mandat, saldo anggaran, indikator layanan, dan status wilayah. Nama pemimpin pada skenario awal adalah placeholder fiktif, bukan data pejabat aktual. Identitas administratif mengikuti 38 provinsi Indonesia.
+`GovernmentRegion` memodelkan pusat dan profil skenario 38 provinsi. `AdministrativeArea` memuat seluruh 91.599 entitas administratif: 38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 desa/kelurahan. Setiap entitas punya kode, `parentCode`, level, pemimpin simulasi, mandat, APBD/IKM skenario, dan `priorityWeight: 1`. Nama pemimpin, anggaran, dan skor di bawah provinsi adalah data fiktif, bukan klaim pejabat atau angka resmi.
 
-Aturan tindakan ditempatkan di `src/engine/authorityRules.ts`, bukan di komponen peta. Kebijakan nasional dan jaringan antarprovinsi berada di level pusat; koordinasi serta alokasi provinsi berada di provinsi; eksekusi layanan lokal berada di pemerintah daerah. Aksi layanan menggunakan `regionId` pemilik layanan dan dibatasi oleh mandat serta anggaran wilayah tersebut. Data kabupaten/kota dapat ditambahkan sebagai anak provinsi tanpa mengganti model ini.
+Data kode dan nama diambil saat runtime dari CSV `region-id` v1.0.2 yang merujuk kode wilayah Kemendagri 2025. Dataset divalidasi terhadap jumlah entitas sebelum dipasang ke store. Empat CSV dimuat satu kali, lalu dibangun indeks kode dan daftar anak wilayah. Hal ini membuat penjelajahan hirarki dan routing NPC tetap ringan; aplikasi memerlukan koneksi internet saat data dimuat.
+
+Aturan tindakan ditempatkan di `src/engine/authorityRules.ts`, bukan di komponen peta. Kebijakan nasional dan jaringan antarprovinsi berada di level pusat; koordinasi serta alokasi provinsi berada di provinsi; eksekusi layanan lokal berada di pemerintah daerah. Layanan awal disebar ke semua provinsi dan demand dibagi merata agar beban awal seimbang. Semua wilayah mempunyai bobot prioritas sama.
+
+`NpcAgent` memulai dan memilih tujuan dari seluruh desa/kelurahan dengan bobot seragam. `src/engine/npcMovement.ts` mencari leluhur bersama dan membuat rute melalui hirarki kecamatan, kabupaten/kota, provinsi, dan pusat. NPC bergerak satu simpul administratif per tick dengan RNG ber-seed. Koordinat untuk tingkat di bawah provinsi adalah posisi simulasi yang diturunkan deterministik dari kode wilayah; visual peta tidak menyatakan batas geospasial resmi.
 
 Istilah konseptual lama dipetakan sebagai berikut: `AgencyNode` menjadi `AgencyService`, `InfraNode` untuk aset server menjadi `ServerNode` (aset non-server memakai tipe tersendiri), dan `Incident` menjadi `IncidentEvent`. `StaffMember` tetap tipe tambahan jika sistem SDM masuk ke implementasi.
 
