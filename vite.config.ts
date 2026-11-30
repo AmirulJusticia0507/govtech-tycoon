@@ -7,7 +7,7 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'robots.txt'],
+      includeAssets: ['icon.svg', 'favicon.svg', 'robots.txt'],
       manifest: {
         name: 'GovTech Tycoon — Command Center',
         short_name: 'GovTech Tycoon',

@@ -90,7 +90,7 @@ const regionProvinceCode: Record<string, string> = {
   papbar: '91', 'papbar-daya': '92', papua: '94', 'papua-selatan': '95', 'papua-tengah': '96', 'papua-pegunungan': '97',
 }
 
-const regionDataBase = 'https://raw.githubusercontent.com/dhanyyudi/wilayah-id/v1.0.2/data-region-id'
+const regionDataBase = 'https://raw.githubusercontent.com/dhanyyudi/wilayah-id/main/data-region-id'
 
 function addLog(entries: ActivityEntry[], entry: ActivityEntry): ActivityEntry[] {
   return [entry, ...entries].slice(0, 8)
