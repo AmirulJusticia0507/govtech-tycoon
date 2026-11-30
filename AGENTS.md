@@ -25,7 +25,14 @@ Dokumen ini menjadi acuan utama bagi seluruh AI coding agents yang berkontribusi
 - Hindari angka mengambang tanpa format; gunakan helper format mata uang (`Rp` / satuan anggaran `M` & `Jt`) dan persentase yang konsisten.
 - Jangan memblokir layar utama dengan *modal* berlapis; notifikasi tiket/insiden berjalan secara non-intrusif di panel samping.
 
-## 4. Alur Kerja Sebelum Commit
-1. Pastikan tidak ada *error* TypeScript (`npm run type-check`).
-2. Pastikan kecepatan simulasi (`1x`, `2x`, `4x`, `Pause`) tidak menyebabkan *memory leak* pada `setInterval` / `requestAnimationFrame`.
+## 4. Aturan Simulasi
+- Satu tick mewakili satu jam simulasi; biaya harian dan anggaran kuartalan hanya diproses pada batas periodenya.
+- Engine menerima input eksplisit (termasuk keadaan RNG ber-seed) dan tidak membaca jam sistem atau mengubah state Pinia secara langsung.
+- Speed hanya mengubah interval nyata. `Pause` menghentikan loop dan perubahan speed membersihkan timer sebelumnya.
+
+## 5. Alur Kerja Task dan Commit
+1. Setiap task yang menghasilkan perubahan repo diselesaikan sebagai commit tersendiri.
+2. Sebelum commit, jalankan pemeriksaan yang relevan dan pastikan tidak ada error TypeScript (`npm run type-check`) jika proyek sudah diinisialisasi.
+3. Setelah commit, push ke branch kerja saat ini jika remote tersedia dan push diizinkan.
+4. Lanjutkan ke task berikutnya yang jelas diminta atau sudah menjadi bagian dari cakupan pekerjaan; jangan meminta konfirmasi ulang untuk langkah rutin yang telah diotorisasi.
 ```

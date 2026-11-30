@@ -1,54 +1,85 @@
-
 # Arsitektur Sistem — GovTech Tycoon
 
-## 1. Gambaran Umum
+## 1. Tujuan dan Batas Sistem
 
-Aplikasi berjalan secara *client-first* menggunakan arsitektur **Single Page Application (SPA)** dengan pemisahan tegas antara **Simulation Engine** (lapisan logika murni) dan **Presentation Layer** (Vue 3 + Pinia).
+GovTech Tycoon adalah aplikasi web client-first berbentuk SPA. Antarmuka Vue menampilkan kondisi kota dan menerima aksi pemain. Pinia menyimpan state permainan. Engine TypeScript di `src/engine/` menghitung perubahan state tanpa bergantung pada Vue, DOM, waktu sistem, atau sumber acak global.
 
 ```text
-+-------------------------------------------------------+
-|                 UI Layer (Vue 3 + Tailwind)           |
-|  [Top HUD: APBD, IKM, Waktu]  [Command Center Map]    |
-|  [Panel Infrastruktur]        [Log Tiket & Insiden]   |
-+---------------------------+---------------------------+
-                            | Reactive State & Actions
-                            v
-+-------------------------------------------------------+
-|              State Management (Pinia Stores)          |
-|  - useGameStore (waktu, speed, skor IKM, status)      |
-|  - useFinanceStore (saldo APBD, pemasukan, beban)     |
-|  - useInfraStore (server, jaringan, instansi, staf)   |
-+---------------------------+---------------------------+
-                            | Tick Execution (1000ms / speed)
-                            v
-+-------------------------------------------------------+
-|            Core Simulation Engine (Pure TS)           |
-|  - TrafficGenerator -> LoadBalancer -> HealthMonitor  |
-|  - IntegrationResolver -> EventDirector               |
-+-------------------------------------------------------+
+Vue UI (input dan tampilan)
+        │ aksi / state reaktif
+        ▼
+Pinia stores (state sesi dan orkestrasi)
+        │ snapshot + aksi pemain
+        ▼
+src/engine (kalkulasi simulasi deterministik)
+        │ state hasil tick
+        └──────────────► Pinia stores
 ```
 
+Backend untuk cloud save atau leaderboard berada di luar MVP dan baru dipertimbangkan setelah loop permainan client-side stabil.
 
+## 2. Modul dan Tanggung Jawab
 
-2. Model Data Inti (src/types/game.ts)
-   AgencyNode: Merepresentasikan layanan publik (Kependudukan, Kesehatan, Perizinan, Sosial, Transportasi). Memiliki atribut demandRate, isDigitized, isIntegrated, dan satisfactionScore.
+- `src/types/`: kontrak TypeScript eksplisit untuk state dan entitas permainan.
+- `src/engine/`: kalkulasi trafik, kapasitas, integrasi, keuangan, kepuasan, serta pemilihan dan resolusi event. Fungsi menerima input eksplisit dan menghasilkan hasil baru.
+- Pinia stores: menyimpan state sesi, menerima aksi pemain, memanggil engine, dan mengelola lifecycle timer.
+- Komponen Vue: menampilkan state dan mengirim aksi. Komponen tidak menghitung rumus simulasi.
+- Persistensi: adapter save/load memvalidasi versi dan bentuk data sebelum state dipulihkan.
 
-InfraNode: Merepresentasikan aset teknis (Server Lokal, Cloud Instance, Data Hub / ESB, CCTV AI). Memiliki atribut capacityRps, currentLoad, powerUsageKw, securityLevel, dan health (0–100).
+Timer hanya dimiliki satu tempat (store atau composable loop). Perubahan kecepatan dan pause harus membersihkan timer sebelumnya sebelum membuat timer baru; timer tidak disimpan dalam save game.
 
-StaffMember: SDM teknis (BackendDev, NetEng, SecOps, Helpdesk) yang mempercepat penyelesaian tiket dan mengurangi tingkat kerusakan perangkat.
+## 3. Entitas Inti
 
-Incident: Tiket gangguan aktif dengan severity (low | medium | critical), timeRemaining, dan dampak penalti terhadap IKM per tick.
+Semua tipe berikut didefinisikan eksplisit di `src/types/`, tanpa `any`.
 
-3. Siklus Eksekusi Per-Tick (processTick)
-   Generate Traffic: Hitung total request warga berdasarkan populasi kota + pengali jam sibuk.
+- `ServerNode`: aset komputasi aktif, kapasitas dalam request per detik, beban, kesehatan, konsumsi daya, biaya, dan tingkat keamanan.
+- `AgencyService`: layanan publik, demand dasar, status digitalisasi, skor kepuasan, serta referensi koneksi integrasi.
+- `IncidentEvent`: insiden yang sedang berlangsung, tingkat keparahan, sisa durasi tick, dan dampak yang masih berlaku.
+- `BudgetState`: saldo APBD, biaya operasional, pemasukan, serta informasi periode anggaran.
+- Tipe tambahan seperti staf, jaringan, riwayat metrik, dan status simulasi boleh ditambahkan di berkas tipe yang sama saat kebutuhan implementasi muncul.
 
-Route & Integrate: Cek apakah instansi sudah terhubung ke Data Hub. Jika belum, tambahkan overhead beban +35% (simulasi proses verifikasi manual).
+Istilah konseptual lama dipetakan sebagai berikut: `AgencyNode` menjadi `AgencyService`, `InfraNode` untuk aset server menjadi `ServerNode` (aset non-server memakai tipe tersendiri), dan `Incident` menjadi `IncidentEvent`. `StaffMember` tetap tipe tambahan jika sistem SDM masuk ke implementasi.
 
-Calculate Server Load: Bandingkan total beban vs kapasitas server aktif. Jika load > 100%, turunkan health server dan naikkan error rate.
+## 4. Waktu dan Siklus Tick
 
-Update IKM & Finance: Konversi error rate dan kecepatan layanan menjadi perubahan skor IKM. Potong biaya operasional harian dari saldo APBD.
+- Satu tick mewakili satu jam simulasi.
+- Kecepatan `1x`, `2x`, dan `4x` mengubah jeda nyata antar-tick; tidak mengubah hasil satu tick.
+- `Pause` menghentikan timer. Engine tidak membaca jam sistem.
+- Satu hari terdiri dari 24 tick. Pengeluaran dan pendapatan harian diproses tepat sekali pada batas hari, bukan di setiap tick.
+- Satu kuartal MVP terdiri dari 90 hari simulasi (2.160 tick). Evaluasi dan pencairan APBD dilakukan tepat sekali pada batas kuartal.
 
-Evaluate Events: Jalankan probabilitas munculnya insiden baru dan perbarui durasi insiden yang sedang berlangsung.
+Urutan konseptual `processTick`:
 
-4. Persistensi Data
-   Local Save: Serialisasi seluruh Pinia state ke localStorage dengan versi skema (save_v1) + fitur ekspor/impor file .json.
+1. Hitung demand layanan dari demand dasar dan faktor jam sibuk yang diturunkan dari jam simulasi.
+2. Terapkan overhead integrasi 35% pada layanan yang belum terhubung ke Data Hub.
+3. Distribusikan request ke server aktif dan hitung utilisasi, error, serta perubahan kesehatan.
+4. Perbarui kepuasan layanan dan dampak insiden yang aktif.
+5. Perbarui durasi insiden dan tentukan event baru melalui sumber acak ber-seed yang diberikan sebagai input.
+6. Pada batas hari, catat biaya/pendapatan harian; pada batas kuartal, evaluasi IKM dan proses anggaran.
+
+Fungsi engine menerima seluruh input yang memengaruhi hasil, termasuk seed/keadaan RNG, dan mengembalikan state berikutnya serta data keluaran yang diperlukan UI. Hal ini menjaga simulasi dapat direproduksi dan diuji.
+
+## 5. Kepuasan dan Keuangan
+
+Rumus awal di GDD adalah baseline desain, bukan implementasi yang sudah tervalidasi. Implementasi harus membatasi nilai IKM ke rentang 0–100 dan menetapkan satuan error rate serta tiket sebelum balancing.
+
+```text
+Skor layanan = clamp(100 - (errorRate × 1,5)
+                     - (unresolvedTickets × 3)
+                     + integrationBonus, 0, 100)
+APBD kuartal berikutnya = baseBudget × (0,5 + IKM / 100)
+```
+
+Ambang peringatan IKM di bawah 40 dan kondisi game over di bawah 20 pada penutupan kuartal mengikuti GDD. Biaya operasional dipotong pada penutupan hari; transfer APBD hanya pada penutupan kuartal. Semua nominal menggunakan Rupiah dan format tampilan konsisten.
+
+## 6. Persistensi
+
+Save lokal menyimpan state permainan, bukan state UI sementara atau timer. Berkas save memiliki nomor versi skema (mulai dari `save_v1`). Impor memvalidasi versi dan struktur sebelum mengganti state aktif; save yang tidak valid ditolak dengan pesan yang dapat dipahami pemain. Migrasi antarversi ditambahkan ketika format save berubah.
+
+## 7. Kriteria Implementasi
+
+- Tidak ada logika simulasi atau RNG global di komponen UI.
+- Fungsi kalkulasi tick menerima input eksplisit dan tidak mengubah input.
+- Semua entitas inti memiliki tipe eksplisit; tipe `any` dilarang.
+- Timer tidak berlipat ketika speed berubah atau simulasi dijeda.
+- Batas hari dan kuartal menghasilkan tepat satu pemrosesan biaya atau anggaran.

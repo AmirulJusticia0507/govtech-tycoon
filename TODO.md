@@ -1,29 +1,44 @@
+# Roadmap MVP — GovTech Tycoon
 
-# TODO.md — Roadmap Pengembangan MVP
+Roadmap ini mencatat urutan implementasi. Item dicentang setelah perubahan benar-benar tersedia di repo.
 
-## Fase 1: Fondasi & Core Engine
+## Fase 1: Fondasi dan Kontrak
 
-- [ ] Inisialisasi proyek Vue 3 + TypeScript + Tailwind CSS + Pinia.
-- [ ] Definisikan seluruh *interface* data di `src/types/game.ts`.
-- [ ] Buat `tickProcessor.ts` untuk simulasi waktu, perhitungan trafik warga, dan beban server.
-- [ ] Buat `economyCalculator.ts` untuk simulasi pengeluaran harian dan pencairan anggaran kuartalan.
-- [ ] Buat unit test dasar untuk memastikan rumus IKM dan beban server seimbang.
+- [ ] Inisialisasi Vue 3, TypeScript, Vite, Tailwind CSS, Pinia, dan skrip `dev`, `build`, `type-check`.
+- [ ] Definisikan tipe inti (`ServerNode`, `AgencyService`, `IncidentEvent`, `BudgetState`) di `src/types/`.
+- [ ] Tetapkan state awal dan aturan satuan untuk demand, kapasitas, biaya, IKM, hari, serta kuartal.
+- [ ] Tentukan pendekatan RNG ber-seed agar hasil simulasi dapat direproduksi.
 
-## Fase 2: Antarmuka Command Center (UI MVP)
+## Fase 2: Engine Simulasi
 
-- [ ] Bangun layout utama *Command Center* (Top HUD, Center Map/Topology, Right Incident Panel, Bottom Dock).
-- [ ] Buat visualisasi node instansi dan server menggunakan SVG/Canvas interaktif (indikator warna hijau/kuning/merah sesuai beban).
-- [ ] Implementasikan modal/drawer pembelian aset (Server Lokal, Cloud, Data Hub) dan rekrutmen staf IT.
-- [ ] Tambahkan grafik mini (*sparkline*) untuk memantau tren trafik dan IKM 30 hari terakhir.
+- [ ] Implementasikan kalkulasi demand, distribusi beban server, error, dan kesehatan di `src/engine/tickProcessor.ts`.
+- [ ] Implementasikan biaya harian dan evaluasi/pencairan anggaran kuartalan di `src/engine/economyCalculator.ts`.
+- [ ] Implementasikan kepuasan layanan serta aturan integrasi Data Hub.
+- [ ] Tambahkan pengujian unit untuk rumus, batas hari/kuartal, dan determinisme RNG.
 
-## Fase 3: Sistem Integrasi & Skenario Krisis
+## Fase 3: Command Center MVP
 
-- [ ] Implementasikan mekanik koneksi antar-instansi ke *Data Hub* (mengurangi penalti *silo data*).
-- [ ] Buat katalog 10 skenario *random events* (lonjakan pendaftaran, listrik padam, kabel FO putus, serangan DDoS/defacement).
-- [ ] Tambahkan sistem pilihan respons insiden dengan konsekuensi biaya dan waktu pemulihan yang berbeda.
+- [ ] Bangun layout HUD, peta/topologi, panel tiket dan insiden, serta dock aksi.
+- [ ] Tampilkan instansi dan server dengan indikator status beban yang konsisten.
+- [ ] Tambahkan aksi pembelian aset dan integrasi instansi.
+- [ ] Tambahkan kontrol `Pause`, `1x`, `2x`, `4x` dengan satu lifecycle timer yang bersih.
+- [ ] Tampilkan tren trafik dan IKM 30 hari terakhir.
 
-## Fase 4: Polish, Save System & Balancing
+## Fase 4: Insiden dan Progression
 
-- [ ] Implementasikan *Auto-Save* ke `localStorage` serta fitur ekspor/impor *save file* JSON.
-- [ ] Tambahkan efek suara (*sound effects*) halus untuk notifikasi tiket, alarm krisis, dan pencairan anggaran.
-- [ ] *Playtesting* 3 kuartal penuh untuk kalibrasi angka biaya operasional dan tingkat kesulitan *event*.
+- [ ] Implementasikan katalog 10 event dengan syarat kemunculan dan konsekuensi yang jelas.
+- [ ] Tambahkan pilihan respons dengan biaya serta durasi pemulihan.
+- [ ] Tambahkan staf, jaringan, dan tech tree sesuai prioritas setelah loop inti dapat dimainkan.
+
+## Fase 5: Save dan Balancing
+
+- [ ] Tambahkan autosave localStorage dengan versi skema dan validasi impor/ekspor JSON.
+- [ ] Kalibrasi biaya, event, IKM, dan anggaran melalui simulasi tiga kuartal.
+- [ ] Tambahkan efek suara opsional setelah UX inti stabil.
+
+## Kriteria Selesai MVP
+
+- Aplikasi dapat dijalankan dan dibangun melalui skrip npm yang terdokumentasi.
+- Satu kuartal permainan dapat diselesaikan tanpa tick ganda pada batas hari/kuartal.
+- Speed/pause tidak meninggalkan timer aktif ganda.
+- State dapat disimpan dan dipulihkan dari save versi yang didukung.
