@@ -28,9 +28,9 @@ Roadmap ini mencatat urutan implementasi. Item dicentang setelah perubahan benar
 
 ## Fase 4: Insiden dan Progression
 
-- [ ] Implementasikan katalog 10 event dengan syarat kemunculan dan konsekuensi yang jelas.
-- [ ] Tambahkan pilihan respons dengan biaya serta durasi pemulihan.
-- [ ] Tambahkan staf, jaringan, dan tech tree sesuai prioritas setelah loop inti dapat dimainkan.
+- [x] Implementasikan katalog 10 event dengan syarat kemunculan dan konsekuensi yang jelas.
+- [x] Tambahkan pilihan respons dengan biaya serta durasi pemulihan.
+- [x] Tambahkan staf, jaringan, dan tech tree sesuai prioritas setelah loop inti dapat dimainkan.
 
 ## Fase 5: Save dan Balancing
 

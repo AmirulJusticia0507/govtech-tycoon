@@ -123,7 +123,14 @@ export function parseAdministrativeData(files: { provinces: string; regencies: s
     }
   }
 
-  if (areas.filter((area) => area.level === 'province').length !== 38) throw new Error('Dataset harus memuat tepat 38 provinsi.')
-  if (areas.filter((area) => area.level === 'village').length < 83000) throw new Error('Dataset desa/kelurahan tampak tidak lengkap.')
+  const counts = {
+    provinces: areas.filter((area) => area.level === 'province').length,
+    regencies: areas.filter((area) => area.level === 'regency').length,
+    districts: areas.filter((area) => area.level === 'district').length,
+    villages: areas.filter((area) => area.level === 'village').length,
+  }
+  if (counts.provinces !== 38 || counts.regencies !== 514 || counts.districts !== 7285 || counts.villages !== 83762) {
+    throw new Error(`Dataset wilayah tidak lengkap (provinsi ${counts.provinces}/38, kab/kota ${counts.regencies}/514, kecamatan ${counts.districts}/7.285, desa/kelurahan ${counts.villages}/83.762).`)
+  }
   return areas
 }

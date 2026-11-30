@@ -5,6 +5,15 @@ export interface NpcMovementResult {
   seed: number
 }
 
+export interface NpcWorld {
+  byCode: Map<string, AdministrativeArea>
+  villages: AdministrativeArea[]
+}
+
+export function createNpcWorld(areas: AdministrativeArea[]): NpcWorld {
+  return { byCode: new Map(areas.map((area) => [area.code, area])), villages: areas.filter((area) => area.level === 'village') }
+}
+
 function randomIndex(seed: number, length: number): { seed: number; index: number } {
   const nextSeed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
   return { seed: nextSeed, index: length > 0 ? Math.floor((nextSeed / 4294967296) * length) : 0 }
@@ -31,12 +40,11 @@ function buildRoute(startCode: string, destinationCode: string, byCode: Map<stri
   return [...startPath, commonAncestor, ...downPath]
 }
 
-export function createNpcAgents(areas: AdministrativeArea[], seed: number, count = 24): NpcMovementResult {
-  const villages = areas.filter((area) => area.level === 'village')
+export function createNpcAgents(world: NpcWorld, seed: number, count = 24): NpcMovementResult {
+  const { villages, byCode } = world
   if (villages.length === 0) return { agents: [], seed }
   let nextSeed = seed
   const agents: NpcAgent[] = []
-  const byCode = new Map(areas.map((area) => [area.code, area]))
 
   for (let index = 0; index < count; index += 1) {
     const start = randomIndex(nextSeed, villages.length)
@@ -61,15 +69,14 @@ export function createNpcAgents(areas: AdministrativeArea[], seed: number, count
   return { agents, seed: nextSeed }
 }
 
-export function advanceNpcAgents(agents: NpcAgent[], areas: AdministrativeArea[], seed: number): NpcMovementResult {
-  if (areas.length === 0) return { agents, seed }
-  const byCode = new Map(areas.map((area) => [area.code, area]))
-  const villages = areas.filter((area) => area.level === 'village')
+export function advanceNpcAgents(agents: NpcAgent[], world: NpcWorld, seed: number): NpcMovementResult {
+  const { byCode, villages } = world
+  if (byCode.size === 0 || villages.length === 0) return { agents, seed }
   let nextSeed = seed
   const nextAgents = agents.map((agent) => {
     let route = agent.route
     let destinationCode = agent.destinationCode
-    if (route.length === 0 || route.at(-1) !== agent.currentAreaCode) {
+    if (route.length === 0) {
       const destination = randomIndex(nextSeed, villages.length)
       nextSeed = destination.seed
       destinationCode = villages[destination.index]?.code ?? agent.destinationCode
@@ -81,8 +88,9 @@ export function advanceNpcAgents(agents: NpcAgent[], areas: AdministrativeArea[]
     const remainingRoute = route.slice(route[0] === agent.currentAreaCode ? 2 : 1)
     const reachedDestination = nextArea.code === destinationCode
     if (reachedDestination) {
-      const destination = randomIndex(nextSeed, villages.length)
+      let destination = randomIndex(nextSeed, villages.length)
       nextSeed = destination.seed
+      if (villages.length > 1 && villages[destination.index].code === nextArea.code) destination = { seed: nextSeed, index: (destination.index + 1) % villages.length }
       destinationCode = villages[destination.index]?.code ?? destinationCode
       route = buildRoute(nextArea.code, destinationCode, byCode)
     } else route = remainingRoute

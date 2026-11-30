@@ -2,8 +2,9 @@ import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { processTick } from '../engine/tickProcessor'
 import { canRegionPerform } from '../engine/authorityRules'
+import { getIncidentChoices } from '../engine/incidentCatalog'
 import { parseAdministrativeData } from '../engine/worldData'
-import { advanceNpcAgents, createNpcAgents, findAreaBreadcrumb } from '../engine/npcMovement'
+import { advanceNpcAgents, createNpcAgents, createNpcWorld, findAreaBreadcrumb, type NpcWorld } from '../engine/npcMovement'
 import type { ActivityEntry, AdministrativeArea, AgencyService, GameState, GovernmentRegion, IncidentEvent, NpcAgent, ServerNode } from '../types/game'
 
 const initialServices: AgencyService[] = [
@@ -92,6 +93,9 @@ export const useGameStore = defineStore('game', () => {
   const dailyOperatingCost = 186_000_000
   const quarterlyBaseBudget = 7_500_000_000
   const lastDailyNet = ref(-142_000_000)
+  const staffCount = ref(4)
+  const networkLevel = ref(1)
+  const techUnlocks = ref<string[]>([])
   const servers = ref<ServerNode[]>(initialServers)
   const regions = ref<GovernmentRegion[]>(initialRegions)
   const selectedRegionId = ref('dki')
@@ -100,6 +104,7 @@ export const useGameStore = defineStore('game', () => {
   const childrenByParent = shallowRef(new Map<string, AdministrativeArea[]>())
   const selectedAreaCode = ref('31')
   const npcs = shallowRef<NpcAgent[]>([])
+  const npcWorld = shallowRef<NpcWorld | undefined>()
   const worldLoading = ref(false)
   const worldError = ref('')
   const worldReady = computed(() => administrativeAreas.value.length > 0)
@@ -107,6 +112,7 @@ export const useGameStore = defineStore('game', () => {
   const areaChildren = computed(() => childrenByParent.value.get(selectedAreaCode.value) ?? [])
   const selectedArea = computed(() => administrativeIndex.value.get(selectedAreaCode.value))
   const areaBreadcrumb = computed(() => findAreaBreadcrumb(selectedAreaCode.value, administrativeIndex.value))
+  const npcMarkers = computed(() => npcs.value.map((npc) => ({ ...npc, areaName: administrativeIndex.value.get(npc.currentAreaCode)?.name ?? 'Indonesia' })))
   const services = ref<AgencyService[]>(initialServices)
   const incidents = ref<IncidentEvent[]>([])
   const trafficHistory = ref([38, 42, 39, 48, 45, 55, 52, 61, 58, 68, 65, 74, 70, 79, 77, 86, 82, 92, 90, 99, 94, 108, 103, 115, 112, 126, 121, 137, 131, 146])
@@ -129,6 +135,7 @@ export const useGameStore = defineStore('game', () => {
       totalRequests: totalRequests.value, errorRate: errorRate.value, seed: seed.value, budget: budget.value,
       servers: servers.value, services: services.value, incidents: incidents.value,
       trafficHistory: trafficHistory.value, satisfactionHistory: satisfactionHistory.value, log: log.value,
+      staffCount: staffCount.value, networkLevel: networkLevel.value, techUnlocks: techUnlocks.value,
     })
     day.value = result.day
     hour.value = result.hour
@@ -141,8 +148,8 @@ export const useGameStore = defineStore('game', () => {
     servers.value = result.servers
     services.value = result.services
     incidents.value = result.incidents
-    if (worldReady.value) {
-      const movement = advanceNpcAgents(npcs.value, administrativeAreas.value, seed.value)
+    if (worldReady.value && npcWorld.value) {
+      const movement = advanceNpcAgents(npcs.value, npcWorld.value, seed.value)
       npcs.value = movement.agents
       seed.value = movement.seed
     }
@@ -192,6 +199,42 @@ export const useGameStore = defineStore('game', () => {
     log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: `Aset server baru ditambahkan ke infrastruktur`, type: 'success' })
   }
 
+  function respondToIncident(id: string, choiceId: string): void {
+    const incident = incidents.value.find((item) => item.id === id)
+    if (!incident) return
+    const choices = getIncidentChoices(incident)
+    const choice = choices.find((item) => item.id === choiceId)
+    if (!choice || budgetBalance.value < choice.cost) return
+    budgetBalance.value -= choice.cost
+    incidents.value = incidents.value.map((item) => item.id === id ? { ...item, timeRemainingTicks: choice.durationTicks, impactPerTick: choice.impactPerTick } : item)
+    log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: `${incident.title}: ${choice.label}`, type: 'success' })
+  }
+
+  function hireStaff(): void {
+    const cost = 500_000_000
+    if (budgetBalance.value < cost) return
+    budgetBalance.value -= cost
+    staffCount.value += 1
+    log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: `Staf tambahan direkrut (${staffCount.value})`, type: 'success' })
+  }
+
+  function upgradeNetwork(): void {
+    const cost = 1_000_000_000
+    if (budgetBalance.value < cost) return
+    budgetBalance.value -= cost
+    networkLevel.value += 1
+    log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: `Jaringan ditingkatkan ke level ${networkLevel.value}`, type: 'success' })
+  }
+
+  function unlockTech(id: string): void {
+    if (techUnlocks.value.includes(id)) return
+    const cost = 1_500_000_000
+    if (budgetBalance.value < cost) return
+    budgetBalance.value -= cost
+    techUnlocks.value = [...techUnlocks.value, id]
+    log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: `Teknologi ${id} dibuka`, type: 'success' })
+  }
+
   function resolveIncident(id: string): void {
     incidents.value = incidents.value.filter((incident) => incident.id !== id)
   }
@@ -236,12 +279,17 @@ export const useGameStore = defineStore('game', () => {
       const index = new Map(areas.map((area) => [area.code, area]))
       const children = new Map<string, AdministrativeArea[]>()
       for (const area of areas) {
-        if (area.parentCode) children.set(area.parentCode, [...(children.get(area.parentCode) ?? []), area])
+        if (area.parentCode) {
+          const siblings = children.get(area.parentCode) ?? []
+          siblings.push(area)
+          children.set(area.parentCode, siblings)
+        }
       }
       administrativeAreas.value = areas
       administrativeIndex.value = index
       childrenByParent.value = children
-      const initialized = createNpcAgents(areas, seed.value)
+      npcWorld.value = createNpcWorld(areas)
+      const initialized = createNpcAgents(npcWorld.value, seed.value)
       npcs.value = initialized.agents
       seed.value = initialized.seed
     } catch (error) {
@@ -254,8 +302,9 @@ export const useGameStore = defineStore('game', () => {
   return {
     day, hour, speed, satisfaction, totalRequests, errorRate, seed, budgetBalance, dailyOperatingCost,
     quarterlyBaseBudget, lastDailyNet, servers, regions, selectedRegionId, selectedRegion, administrativeAreas, areasLoaded,
-    selectedAreaCode, selectedArea, areaChildren, areaBreadcrumb, npcs, worldLoading, worldError, worldReady,
+    selectedAreaCode, selectedArea, areaChildren, areaBreadcrumb, npcs, npcMarkers, worldLoading, worldError, worldReady,
     services, incidents, trafficHistory, satisfactionHistory, log, budget, formattedTime,
-    setSpeed, integrateService, buyServer, resolveIncident, selectRegion, selectArea, upOneLevel, loadWorld,
+    staffCount, networkLevel, techUnlocks,
+    setSpeed, integrateService, buyServer, respondToIncident, hireStaff, upgradeNetwork, unlockTech, resolveIncident, selectRegion, selectArea, upOneLevel, loadWorld,
   }
 })

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useGameStore } from './stores/useGameStore'
+import type { IncidentEvent } from './types/game'
+import { getIncidentChoices } from './engine/incidentCatalog'
 import IndonesiaWorld from './components/IndonesiaWorld.vue'
 
 const game = useGameStore()
@@ -10,6 +12,7 @@ const compactNumber = (value: number) => new Intl.NumberFormat('id-ID').format(v
 const trafficLine = computed(() => game.trafficHistory.map((value, index) => `${(index / (game.trafficHistory.length - 1)) * 100},${100 - value / 1.5}`).join(' '))
 const satisfactionLine = computed(() => game.satisfactionHistory.map((value, index) => `${(index / (game.satisfactionHistory.length - 1)) * 100},${100 - value}`).join(' '))
 const activeServiceCount = computed(() => game.services.filter((service) => service.status === 'online').length)
+const incidentChoices = (incident: IncidentEvent) => getIncidentChoices(incident)
 const regionLevelLabel = (level: string) => ({ pusat: 'PEMERINTAH PUSAT', provinsi: 'PEMERINTAH PROVINSI', kabupaten: 'PEMERINTAH KABUPATEN', kota: 'PEMERINTAH KOTA' })[level as 'pusat' | 'provinsi' | 'kabupaten' | 'kota']
 // World-detail state is managed by the store; UI integration for the 38-province drill-down
 // can consume these values when the feature is promoted into the main layout.
@@ -106,7 +109,7 @@ onBeforeUnmount(() => {
 
           <article class="panel incident-panel" id="incidents">
             <div class="panel-heading"><div><div class="section-kicker">STATUS OPERASIONAL</div><h2>Pusat insiden <span class="count-badge">{{ game.incidents.length }}</span></h2></div><button class="text-action all-incidents">Semua <span>→</span></button></div>
-            <div v-if="game.incidents.length" class="incident-list"><div v-for="incident in game.incidents" :key="incident.id" class="incident-item critical-item"><span class="incident-icon">!</span><div class="incident-copy"><strong>{{ incident.title }}</strong><span>{{ incident.description }}</span><small>Prioritas {{ incident.severity }} · {{ incident.timeRemainingTicks }} jam tersisa</small></div><button class="resolve-button" @click="game.resolveIncident(incident.id)">Tangani</button></div></div>
+            <div v-if="game.incidents.length" class="incident-list"><div v-for="incident in game.incidents" :key="incident.id" class="incident-item critical-item"><span class="incident-icon">!</span><div class="incident-copy"><strong>{{ incident.title }}</strong><span>{{ incident.description }}</span><small>Prioritas {{ incident.severity }} · {{ incident.timeRemainingTicks }} jam tersisa</small><div class="incident-actions"><button v-for="choice in incidentChoices(incident)" :key="choice.id" class="resolve-button" @click="game.respondToIncident(incident.id, choice.id)">{{ choice.label }} (Rp {{ (choice.cost / 1_000_000_000).toFixed(1) }}M)</button></div></div><button class="item-more" aria-label="Detail insiden" @click="game.resolveIncident(incident.id)">✕</button></div></div>
             <div v-else class="incident-list"><div class="incident-item warning-item"><span class="incident-icon">⌁</span><div class="incident-copy"><strong>Integrasi Perizinan tertunda</strong><span>Data belum tersinkron dengan Data Hub</span><small>PERINGATAN · 12 menit lalu</small></div><button class="item-more" aria-label="Detail insiden">···</button></div><div class="incident-item info-item"><span class="incident-icon">↗</span><div class="incident-copy"><strong>Lonjakan trafik terdeteksi</strong><span>Portal layanan warga · +18% dari rata-rata</span><small>INFORMASI · 38 menit lalu</small></div><button class="item-more" aria-label="Detail insiden">···</button></div></div>
             <div class="incident-summary"><div class="summary-icon">✓</div><div><strong>Semua sistem terkendali</strong><span>Tidak ada insiden kritis yang aktif.</span></div><span class="summary-chevron">⌄</span></div>
             <div class="incident-footer"><span><i class="status-indicator"></i> Pemantauan otomatis aktif</span><span>Terakhir diperbarui 1 mnt lalu</span></div>
@@ -117,6 +120,29 @@ onBeforeUnmount(() => {
           <article class="panel services-panel"><div class="panel-heading"><div><div class="section-kicker">EKOSISTEM DIGITAL</div><h2>Layanan publik <span class="service-total">{{ String(game.services.length).padStart(2, '0') }} LAYANAN</span></h2></div><button class="text-action">Direktori <span>→</span></button></div><div class="service-table"><div class="table-head"><span>INSTANSI</span><span>STATUS</span><span>KEPUASAN</span><span>TRAFIK</span><span>INTEGRASI</span><span></span></div><div v-for="service in game.services" :key="service.id" class="service-row"><div class="agency-cell"><span class="agency-avatar" :class="`avatar-${service.id}`">{{ service.acronym.slice(0, 1) }}</span><span><strong>{{ service.name }}</strong><small>{{ service.category }}</small></span></div><div><span class="table-status" :class="service.status"><i></i>{{ service.status === 'online' ? 'Online' : service.status === 'warning' ? 'Waspada' : 'Kritis' }}</span></div><div class="score-cell"><strong>{{ service.satisfactionScore }}<small>%</small></strong><span class="mini-progress"><i :style="{ width: `${service.satisfactionScore}%` }"></i></span></div><div class="traffic-cell">{{ compactNumber(service.demandRps) }} <small>req/s</small></div><div><span class="integration-status" :class="service.isIntegrated ? 'connected' : 'disconnected'"><i></i>{{ service.isIntegrated ? 'Terhubung' : 'Belum terhubung' }}</span></div><div><button v-if="!service.isIntegrated" class="connect-button" @click="game.integrateService(service.id)">Hubungkan</button><button v-else class="row-menu" aria-label="Opsi layanan">···</button></div></div></div></article>
 
           <article class="panel activity-panel" id="reports"><div class="panel-heading"><div><div class="section-kicker">LOG SISTEM</div><h2>Aktivitas terkini</h2></div><button class="panel-menu" aria-label="Opsi aktivitas">···</button></div><div class="activity-list"><div v-for="entry in game.log.slice(0, 4)" :key="entry.id" class="activity-item"><span class="activity-dot" :class="entry.type"></span><div><span class="activity-time">{{ entry.time }} WIB</span><strong>{{ entry.message }}</strong></div></div></div><button class="activity-link">Lihat semua aktivitas <span>→</span></button></article>
+        </section>
+        <section class="bottom-grid" id="progression">
+          <article class="panel services-panel">
+            <div class="panel-heading"><div><div class="section-kicker">PROGRESI KOTA</div><h2>Staf, jaringan, dan tech tree</h2></div></div>
+            <div class="service-table">
+              <div class="service-row">
+                <div class="agency-cell"><span class="agency-avatar">S</span><span><strong>Staf operasional</strong><small>{{ game.staffCount }} personel</small></span></div>
+                <div><button class="connect-button" @click="game.hireStaff()">Rekrut (Rp 500M)</button></div>
+              </div>
+              <div class="service-row">
+                <div class="agency-cell"><span class="agency-avatar">J</span><span><strong>Jaringan</strong><small>Level {{ game.networkLevel }}</small></span></div>
+                <div><button class="connect-button" @click="game.upgradeNetwork()">Upgrade (Rp 1B)</button></div>
+              </div>
+              <div class="service-row">
+                <div class="agency-cell"><span class="agency-avatar">T</span><span><strong>Tech tree</strong><small>{{ game.techUnlocks.length }} node terbuka</small></span></div>
+                <div class="incident-actions">
+                  <button class="connect-button" @click="game.unlockTech('data-hub')">Data Hub</button>
+                  <button class="connect-button" @click="game.unlockTech('automation')">Automasi</button>
+                  <button class="connect-button" @click="game.unlockTech('cybersecurity')">Keamanan</button>
+                </div>
+              </div>
+            </div>
+          </article>
         </section>
         <footer class="page-footer"><span>GOVTECH TYCOON <b>·</b> COMMAND CENTER</span><span>SIMULASI {{ game.formattedTime }} WIB <b>·</b> HARI {{ game.day }} <b>·</b> v0.1.0-alpha</span></footer>
       </div>

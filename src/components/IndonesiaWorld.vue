@@ -11,10 +11,6 @@ const levelCounts = computed(() => {
   for (const area of game.administrativeAreas) if (area.level !== 'country') result[area.level] += 1
   return result
 })
-const npcMarkers = computed(() => {
-  const byCode = new Map(game.administrativeAreas.map((area) => [area.code, area.name]))
-  return game.npcs.map((npc) => ({ ...npc, areaName: byCode.get(npc.currentAreaCode) ?? 'Indonesia' }))
-})
 const levelTitle = computed(() => {
   const area = game.selectedArea
   if (!area) return 'WILAYAH ADMINISTRATIF'
@@ -39,7 +35,7 @@ watch(() => game.selectedAreaCode, () => { page.value = 0 })
         <div class="world-grid"></div><div class="world-land land-sumatra"></div><div class="world-land land-java"></div><div class="world-land land-borneo"></div><div class="world-land land-sulawesi"></div><div class="world-land land-papua"></div><div class="world-land land-nusa"></div><div class="world-land land-maluku"></div>
         <svg class="world-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M51 20 23 43M51 20 44 72M51 20 56 45M51 20 69 51M51 20 71 80M51 20 81 50M51 20 91 52"/></svg>
         <button v-for="region in game.regions.filter((area) => area.level === 'provinsi')" :key="region.id" class="world-province" :class="{ selected: game.selectedRegionId === region.id }" :style="{ left: `${region.x}%`, top: `${region.y}%` }" :title="region.name" :aria-label="`Pilih ${region.name}`" @click="game.selectRegion(region.id)"><i></i></button>
-        <span v-for="npc in npcMarkers" :key="npc.id" class="world-npc" :style="{ left: `${npc.x}%`, top: `${npc.y}%` }" :title="`${npc.id} · ${npc.areaName}`" aria-hidden="true"><i></i></span>
+        <span v-for="npc in game.npcMarkers" :key="npc.id" class="world-npc" :style="{ left: `${npc.x}%`, top: `${npc.y}%` }" :title="`${npc.id} · ${npc.areaName}`" aria-hidden="true"><i></i></span>
         <button class="world-capital" :class="{ selected: game.selectedAreaCode === 'ID' }" title="Pemerintah Pusat" aria-label="Pilih Pemerintah Pusat" @click="game.selectArea('ID')">✳</button>
         <div class="world-map-caption"><span><i class="legend-dot green-dot"></i> Wilayah terjangkau</span><span><i class="world-npc-key"></i> NPC bergerak mengikuti jam simulasi</span></div>
       </div>

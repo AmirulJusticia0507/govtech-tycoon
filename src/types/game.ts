@@ -48,6 +48,9 @@ export interface GameState {
   totalRequests: number
   errorRate: number
   seed: number
+  staffCount: number
+  networkLevel: number
+  techUnlocks: string[]
   budget: BudgetState
   servers: ServerNode[]
   services: AgencyService[]

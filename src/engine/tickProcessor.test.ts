@@ -11,6 +11,9 @@ function createState(overrides: Partial<GameState> = {}): GameState {
     totalRequests: 0,
     errorRate: 0,
     seed: 12345,
+    staffCount: 4,
+    networkLevel: 1,
+    techUnlocks: [],
     budget: {
       balance: 10_000_000_000,
       dailyOperatingCost: 186_000_000,
