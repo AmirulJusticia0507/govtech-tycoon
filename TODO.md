@@ -5,15 +5,15 @@ Roadmap ini mencatat urutan implementasi. Item dicentang setelah perubahan benar
 ## Fase 1: Fondasi dan Kontrak
 
 - [ ] Inisialisasi Vue 3, TypeScript, Vite, Tailwind CSS, Pinia, dan skrip `dev`, `build`, `type-check`.
-- [ ] Definisikan tipe inti (`ServerNode`, `AgencyService`, `IncidentEvent`, `BudgetState`) di `src/types/`.
-- [ ] Tetapkan state awal dan aturan satuan untuk demand, kapasitas, biaya, IKM, hari, serta kuartal.
-- [ ] Tentukan pendekatan RNG ber-seed agar hasil simulasi dapat direproduksi.
+- [x] Definisikan tipe inti (`ServerNode`, `AgencyService`, `IncidentEvent`, `BudgetState`) di `src/types/`.
+- [x] Tetapkan state awal dan aturan satuan untuk demand, kapasitas, biaya, IKM, hari, serta kuartal.
+- [x] Tentukan pendekatan RNG ber-seed agar hasil simulasi dapat direproduksi.
 
 ## Fase 2: Engine Simulasi
 
-- [ ] Implementasikan kalkulasi demand, distribusi beban server, error, dan kesehatan di `src/engine/tickProcessor.ts`.
+- [x] Implementasikan kalkulasi demand, distribusi beban server, error, dan kesehatan di `src/engine/tickProcessor.ts`.
 - [ ] Implementasikan biaya harian dan evaluasi/pencairan anggaran kuartalan di `src/engine/economyCalculator.ts`.
-- [ ] Implementasikan kepuasan layanan serta aturan integrasi Data Hub.
+- [x] Implementasikan kepuasan layanan serta aturan integrasi Data Hub.
 - [ ] Tambahkan pengujian unit untuk rumus, batas hari/kuartal, dan determinisme RNG.
 
 ## Fase 3: Command Center MVP
