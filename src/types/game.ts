@@ -13,6 +13,7 @@ export interface ServerNode {
 
 export interface AgencyService {
   id: string
+  regionId: string
   name: string
   acronym: string
   category: string
@@ -61,4 +62,22 @@ export interface ActivityEntry {
   time: string
   message: string
   type: 'success' | 'warning' | 'critical' | 'info'
+}
+
+export type AuthorityLevel = 'pusat' | 'provinsi' | 'kabupaten' | 'kota'
+
+export interface GovernmentRegion {
+  id: string
+  name: string
+  shortName: string
+  level: AuthorityLevel
+  parentId?: string
+  leaderTitle: string
+  leaderName: string
+  authority: string[]
+  budget: number
+  satisfaction: number
+  status: 'stable' | 'attention' | 'critical'
+  x: number
+  y: number
 }

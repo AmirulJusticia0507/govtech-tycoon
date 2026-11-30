@@ -38,6 +38,12 @@ Semua tipe berikut didefinisikan eksplisit di `src/types/`, tanpa `any`.
 - `BudgetState`: saldo APBD, biaya operasional, pemasukan, serta informasi periode anggaran.
 - Tipe tambahan seperti staf, jaringan, riwayat metrik, dan status simulasi boleh ditambahkan di berkas tipe yang sama saat kebutuhan implementasi muncul.
 
+### Hierarki wilayah dan kewenangan
+
+`GovernmentRegion` memodelkan Pemerintah Pusat dan provinsi; `parentId` menyiapkan relasi ke kabupaten/kota. Setiap wilayah memegang pemimpin berdasarkan jabatan, mandat, saldo anggaran, indikator layanan, dan status wilayah. Nama pemimpin pada skenario awal adalah placeholder fiktif, bukan data pejabat aktual. Identitas administratif mengikuti 38 provinsi Indonesia.
+
+Aturan tindakan ditempatkan di `src/engine/authorityRules.ts`, bukan di komponen peta. Kebijakan nasional dan jaringan antarprovinsi berada di level pusat; koordinasi serta alokasi provinsi berada di provinsi; eksekusi layanan lokal berada di pemerintah daerah. Aksi layanan menggunakan `regionId` pemilik layanan dan dibatasi oleh mandat serta anggaran wilayah tersebut. Data kabupaten/kota dapat ditambahkan sebagai anak provinsi tanpa mengganti model ini.
+
 Istilah konseptual lama dipetakan sebagai berikut: `AgencyNode` menjadi `AgencyService`, `InfraNode` untuk aset server menjadi `ServerNode` (aset non-server memakai tipe tersendiri), dan `Incident` menjadi `IncidentEvent`. `StaffMember` tetap tipe tambahan jika sistem SDM masuk ke implementasi.
 
 ## 4. Waktu dan Siklus Tick

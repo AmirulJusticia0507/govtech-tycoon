@@ -9,6 +9,7 @@ const compactNumber = (value: number) => new Intl.NumberFormat('id-ID').format(v
 const trafficLine = computed(() => game.trafficHistory.map((value, index) => `${(index / (game.trafficHistory.length - 1)) * 100},${100 - value / 1.5}`).join(' '))
 const satisfactionLine = computed(() => game.satisfactionHistory.map((value, index) => `${(index / (game.satisfactionHistory.length - 1)) * 100},${100 - value}`).join(' '))
 const activeServiceCount = computed(() => game.services.filter((service) => service.status === 'online').length)
+const regionLevelLabel = (level: string) => ({ pusat: 'PEMERINTAH PUSAT', provinsi: 'PEMERINTAH PROVINSI', kabupaten: 'PEMERINTAH KABUPATEN', kota: 'PEMERINTAH KOTA' })[level as 'pusat' | 'provinsi' | 'kabupaten' | 'kota']
 
 function keyHandler(event: KeyboardEvent): void {
   if (event.code === 'Space' && (event.target as HTMLElement).tagName !== 'BUTTON') {
@@ -34,7 +35,7 @@ onBeforeUnmount(() => {
       <div class="workspace-label">WORKSPACE</div>
       <nav class="main-nav" aria-label="Navigasi utama">
         <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span> Overview <span class="nav-current"></span></a>
-        <a class="nav-link" href="#topology"><span class="nav-icon">⌘</span> Infrastruktur</a>
+        <a class="nav-link" href="#indonesia-map"><span class="nav-icon">⌘</span> Peta Indonesia</a>
         <a class="nav-link" href="#services"><span class="nav-icon">▤</span> Layanan Publik</a>
         <a class="nav-link" href="#incidents"><span class="nav-icon">◎</span> Pusat Insiden <span v-if="game.incidents.length" class="nav-badge">{{ game.incidents.length }}</span></a>
         <a class="nav-link" href="#reports"><span class="nav-icon">⌁</span> Analitik</a>
@@ -59,6 +60,21 @@ onBeforeUnmount(() => {
           <article class="metric-card budget-card"><div class="metric-top"><span class="metric-label">SISA APBD DIGITAL</span><span class="metric-symbol">◈</span></div><div class="metric-value money">{{ compactMoney(game.budgetBalance) }}</div><div class="metric-foot"><span class="trend positive">↗ 8,2%</span><span>pagu kuartal berjalan</span></div><div class="budget-bar"><i :style="{ width: `${Math.max(12, game.budgetBalance / 30_000_000_000 * 100)}%` }"></i></div><div class="budget-caption"><span>Terpakai 38,5%</span><span>{{ rupiah.format(game.dailyOperatingCost) }}<small> / hari</small></span></div></article>
           <article class="metric-card traffic-card"><div class="metric-top"><span class="metric-label">TRAFIK LAYANAN</span><span class="live-label"><i></i> LIVE</span></div><div class="metric-value">{{ compactNumber(game.totalRequests) }}<small> req/s</small><span class="trend positive">↗ 12,8%</span></div><div class="metric-foot"><span class="metric-note">Puncak hari ini</span><span>1.284 req/s</span></div><svg class="sparkline blue" viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true"><polyline :points="trafficLine"/></svg></article>
           <article class="metric-card availability-card"><div class="metric-top"><span class="metric-label">KETERSEDIAAN SISTEM</span><span class="metric-symbol">⌁</span></div><div class="metric-value">99,98<small>%</small><span class="trend positive">↗ 0,04%</span></div><div class="metric-foot"><span class="metric-note">SLA tercapai</span><span class="status-pill healthy"><i></i> Stabil</span></div><div class="uptime-bars"><i v-for="n in 30" :key="n" :class="n === 8 || n === 21 ? 'uptime-warn' : ''"></i></div></article>
+        </section>
+
+        <section class="panel indonesia-panel" id="indonesia-map">
+          <div class="panel-heading"><div><div class="section-kicker">PETA KEWENANGAN NASIONAL · SIMULASI</div><h2>Indonesia digital <span class="service-total">38 PROVINSI</span></h2></div><div class="map-level-key"><span><i class="level-key-dot national"></i>Pusat</span><span><i class="level-key-dot province"></i>Provinsi</span><span class="map-fiction-note">Skenario fiktif · bukan pejabat aktual</span></div></div>
+          <div class="indonesia-map-layout">
+            <div class="island-map" aria-label="Peta skematik Indonesia; pilih marker untuk melihat wilayah">
+              <div class="island island-sumatra" aria-hidden="true"></div><div class="island island-java" aria-hidden="true"></div><div class="island island-kalimantan" aria-hidden="true"></div><div class="island island-sulawesi" aria-hidden="true"></div><div class="island island-papua" aria-hidden="true"></div><div class="island island-bali" aria-hidden="true"></div><div class="island island-nusa" aria-hidden="true"></div><div class="island island-moluccas" aria-hidden="true"></div>
+              <svg class="map-connections" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M51 20 23 43M51 20 43 72M51 20 56 45M51 20 69 51M51 20 71 80M51 20 81 50M51 20 91 52"/></svg>
+              <button v-for="region in game.regions" :key="region.id" class="map-marker" :class="[`level-${region.level}`, `state-${region.status}`, { selected: game.selectedRegionId === region.id }]" :style="{ left: `${region.x}%`, top: `${region.y}%` }" :aria-label="`Pilih ${region.name}`" :title="region.name" @click="game.selectRegion(region.id)"><i></i><span>{{ region.shortName }}</span></button>
+              <div class="map-compass"><span>N</span><i>↑</i></div>
+              <div class="map-scale">ARCHIPELAGO NETWORK <span>·</span> 17.000+ PULAU</div>
+            </div>
+            <aside class="region-card"><div class="region-card-top"><span class="region-level-pill" :class="`level-pill-${game.selectedRegion.level}`">{{ regionLevelLabel(game.selectedRegion.level) }}</span><button class="panel-menu" aria-label="Opsi wilayah">···</button></div><h3>{{ game.selectedRegion.name }}</h3><div class="region-leader"><span class="leader-avatar">{{ game.selectedRegion.level === 'pusat' ? 'RI' : game.selectedRegion.shortName.slice(0, 2) }}</span><span><strong>{{ game.selectedRegion.leaderTitle }}</strong><small>{{ game.selectedRegion.leaderName }} · simulasi</small></span><span class="leader-status" :class="`leader-${game.selectedRegion.status}`"><i></i>{{ game.selectedRegion.status === 'stable' ? 'STABIL' : game.selectedRegion.status === 'attention' ? 'WASPADA' : 'KRITIS' }}</span></div><div class="region-stats"><div><span>KEPUASAN WARGA</span><strong>{{ game.selectedRegion.satisfaction }}<small>/100</small></strong><i><b :style="{ width: `${game.selectedRegion.satisfaction}%` }"></b></i></div><div><span>ANGGARAN DIGITAL</span><strong>{{ compactMoney(game.selectedRegion.budget) }}</strong><small>tersedia</small></div></div><div class="authority-list"><div class="authority-title">OTORITAS WILAYAH <span>{{ game.selectedRegion.authority.length }} MANDAT</span></div><span v-for="(mandate, index) in game.selectedRegion.authority" :key="mandate"><i>{{ String(index + 1).padStart(2, '0') }}</i>{{ mandate }}</span></div><div class="authority-scope"><span>◎</span><p>Keputusan wilayah ini mengikuti <strong>{{ game.selectedRegion.level === 'pusat' ? 'kewenangan nasional' : game.selectedRegion.level === 'provinsi' ? 'otonomi provinsi' : 'otonomi kabupaten/kota' }}</strong> dalam skenario.</p></div></aside>
+          </div>
+          <div class="map-footer"><span><i class="footer-pulse"></i> PUSAT → PROVINSI → KABUPATEN/KOTA</span><span>Pilih marker untuk melihat pemimpin & mandat</span><button class="text-action">Lihat semua wilayah <span>→</span></button></div>
         </section>
 
         <section class="middle-grid">

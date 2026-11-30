@@ -6,6 +6,8 @@ Game simulasi manajemen infrastruktur digital dan layanan publik (*GovTech Tycoo
 ## Fitur Saat Ini
 
 - Dashboard Command Center responsif dengan topologi jaringan, metrik, layanan, anggaran, dan aktivitas sistem.
+- Peta skematik interaktif 38 provinsi, profil pemimpin simulasi, mandat wilayah, IKM, dan APBD per wilayah.
+- Aturan otoritas pusat/provinsi/daerah untuk kebijakan nasional, jaringan antarprovinsi, dan layanan lokal.
 - Simulasi tick per jam dengan kontrol `Pause`, `1x`, `2x`, dan `4x`.
 - Integrasi layanan Data Hub, kapasitas server, IKM, insiden sederhana, dan perubahan anggaran periodik.
 
