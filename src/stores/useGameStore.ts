@@ -11,8 +11,8 @@ import {
   saveToLocalStorage,
 } from '../engine/saveManager'
 import { parseAdministrativeData } from '../engine/worldData'
-import { advanceNpcAgents, createNpcAgents, createNpcWorld, findAreaBreadcrumb, type NpcWorld } from '../engine/npcMovement'
-import type { ActivityEntry, AdministrativeArea, AgencyService, GameState, GovernmentRegion, IncidentEvent, NpcAgent, ServerNode } from '../types/game'
+import { advanceNpcAgents, createNpcAgents, createNpcWorld, findAreaBreadcrumb, nextCivicEvent, type NpcWorld } from '../engine/npcMovement'
+import type { ActivityEntry, AdministrativeArea, AgencyService, CivicEvent, GameState, GovernmentRegion, IncidentEvent, NpcAgent, ServerNode } from '../types/game'
 
 const serviceTemplates: AgencyService[] = [
   { id: 'dukcapil', regionId: 'dki', name: 'Kependudukan', acronym: 'DUK', category: 'Identitas warga', demandRps: 148, satisfactionScore: 94, isDigitized: true, isIntegrated: true, status: 'online' },
@@ -119,6 +119,8 @@ export const useGameStore = defineStore('game', () => {
   const administrativeIndex = shallowRef(new Map<string, AdministrativeArea>())
   const childrenByParent = shallowRef(new Map<string, AdministrativeArea[]>())
   const selectedAreaCode = ref('31')
+  const activeAreaCode = ref('')
+  const civicEvents = ref<CivicEvent[]>([])
   const npcs = shallowRef<NpcAgent[]>([])
   const npcWorld = shallowRef<NpcWorld | undefined>()
   const worldLoading = ref(false)
@@ -128,6 +130,15 @@ export const useGameStore = defineStore('game', () => {
   const areaChildren = computed(() => childrenByParent.value.get(selectedAreaCode.value) ?? [])
   const selectedArea = computed(() => administrativeIndex.value.get(selectedAreaCode.value))
   const areaBreadcrumb = computed(() => findAreaBreadcrumb(selectedAreaCode.value, administrativeIndex.value))
+  const activeArea = computed(() => administrativeIndex.value.get(activeAreaCode.value))
+  const localNpcMarkers = computed(() => npcs.value.filter((npc) => {
+    let area = administrativeIndex.value.get(npc.currentAreaCode)
+    while (area) {
+      if (area.code === activeAreaCode.value) return true
+      area = area.parentCode ? administrativeIndex.value.get(area.parentCode) : undefined
+    }
+    return false
+  }).map((npc) => ({ ...npc, areaName: administrativeIndex.value.get(npc.currentAreaCode)?.name ?? 'Wilayah lokal' })))
   const npcMarkers = computed(() => npcs.value.map((npc) => ({ ...npc, areaName: administrativeIndex.value.get(npc.currentAreaCode)?.name ?? 'Indonesia' })))
   const services = ref<AgencyService[]>(initialServices)
   const regionServices = computed(() => services.value.filter((service) => service.regionId === selectedRegionId.value))
@@ -255,9 +266,14 @@ export const useGameStore = defineStore('game', () => {
     services.value = result.services
     incidents.value = result.incidents
     if (worldReady.value && npcWorld.value) {
-      const movement = advanceNpcAgents(npcs.value, npcWorld.value, seed.value)
+      const movement = advanceNpcAgents(npcs.value, npcWorld.value, seed.value, result.hour, activeAreaCode.value || 'ID')
       npcs.value = movement.agents
       seed.value = movement.seed
+      if (activeAreaCode.value && result.hour === 0 && npcWorld.value) {
+        const civic = nextCivicEvent(result.day, activeAreaCode.value, seed.value, npcWorld.value.byCode)
+        seed.value = civic.seed
+        if (civic.event) civicEvents.value = [civic.event, ...civicEvents.value].slice(0, 5)
+      }
     }
     if (result.newIncident) {
       log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: result.newIncident.title, type: 'warning' })
@@ -353,6 +369,7 @@ export const useGameStore = defineStore('game', () => {
     if (regions.value.some((region) => region.id === id)) {
       selectedRegionId.value = id
       selectedAreaCode.value = regionProvinceCode[id] ?? '31'
+      activeAreaCode.value = ''
     }
   }
 
@@ -373,6 +390,33 @@ export const useGameStore = defineStore('game', () => {
   function upOneLevel(): void {
     const parentCode = selectedArea.value?.parentCode
     if (parentCode) selectArea(parentCode)
+  }
+
+  function enterLocalSimulation(code = selectedAreaCode.value): void {
+    const area = administrativeIndex.value.get(code)
+    if (!area || area.level === 'country' || area.level === 'province') return
+    activeAreaCode.value = code
+    civicEvents.value = []
+    if (npcWorld.value) {
+      const initialized = createNpcAgents(npcWorld.value, seed.value)
+      npcs.value = initialized.agents
+      seed.value = initialized.seed
+    }
+  }
+
+  function leaveLocalSimulation(): void { activeAreaCode.value = ''; civicEvents.value = [] }
+
+  function respondToCivicEvent(id: string, response: 'dialogue' | 'service' | 'security'): void {
+    const event = civicEvents.value.find((item) => item.id === id)
+    if (!event || event.resolved) return
+    const area = administrativeIndex.value.get(event.areaCode)
+    if (area) {
+      const delta = response === 'service' ? 4 : response === 'dialogue' ? 2 : -2
+      administrativeIndex.value.set(area.code, { ...area, satisfaction: Math.max(0, Math.min(100, area.satisfaction + delta)) })
+      if (response === 'service') budgetBalance.value = Math.max(0, budgetBalance.value - 150_000_000)
+    }
+    civicEvents.value = civicEvents.value.map((item) => item.id === id ? { ...item, resolved: true } : item)
+    log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: `${event.title}: ${response === 'dialogue' ? 'dialog terbuka' : response === 'service' ? 'anggaran layanan dialokasikan' : 'pengamanan proporsional'}`, type: response === 'security' ? 'warning' : 'success' })
   }
 
   async function loadWorld(): Promise<void> {
@@ -413,9 +457,10 @@ export const useGameStore = defineStore('game', () => {
     day, hour, speed, satisfaction, totalRequests, errorRate, seed, budgetBalance, dailyOperatingCost,
     quarterlyBaseBudget, lastDailyNet, servers, regions, selectedRegionId, selectedRegion, administrativeAreas, areasLoaded,
     selectedAreaCode, selectedArea, areaChildren, areaBreadcrumb, npcs, npcMarkers, worldLoading, worldError, worldReady,
+    activeAreaCode, activeArea, localNpcMarkers, civicEvents,
     services, regionServices, incidents, trafficHistory, satisfactionHistory, log, budget, formattedTime,
     staffCount, networkLevel, techUnlocks, soundEnabled,
-    setSpeed, integrateService, buyServer, respondToIncident, hireStaff, upgradeNetwork, unlockTech, resolveIncident, selectRegion, selectArea, upOneLevel, loadWorld,
+    setSpeed, integrateService, buyServer, respondToIncident, hireStaff, upgradeNetwork, unlockTech, resolveIncident, selectRegion, selectArea, upOneLevel, loadWorld, enterLocalSimulation, leaveLocalSimulation, respondToCivicEvent,
     saveNow, loadSaveFromStorage, exportSave, importSave, toggleSound,
   }
 })

@@ -88,11 +88,23 @@ export interface AdministrativeArea {
 
 export interface NpcAgent {
   id: string
+  role: 'pegawai' | 'pedagang' | 'pelajar' | 'warga'
+  activity: 'rumah' | 'kerja' | 'pasar' | 'sekolah' | 'layanan publik' | 'perjalanan'
   currentAreaCode: string
   destinationCode: string
   route: string[]
   x: number
   y: number
+}
+
+export interface CivicEvent {
+  id: string
+  kind: 'pemilihan' | 'demonstrasi'
+  title: string
+  description: string
+  areaCode: string
+  day: number
+  resolved: boolean
 }
 
 export interface GovernmentRegion {

@@ -6,6 +6,7 @@ const game = useGameStore()
 const page = ref(0)
 const pageSize = 8
 const children = computed(() => game.areaChildren.slice(page.value * pageSize, (page.value + 1) * pageSize))
+const isLocalLevel = computed(() => game.selectedArea?.level === 'regency')
 const levelCounts = computed(() => {
   const result = { province: 0, regency: 0, district: 0, village: 0 }
   for (const area of game.administrativeAreas) if (area.level !== 'country') result[area.level] += 1
@@ -41,6 +42,17 @@ watch(() => game.selectedAreaCode, () => { page.value = 0 })
       </div>
 
       <aside class="world-inspector">
+        <div v-if="game.activeArea" class="local-simulation">
+          <div class="local-topline"><span>SIMULASI LOKAL AKTIF</span><button @click="game.leaveLocalSimulation()">KEMBALI KE PETA</button></div>
+          <h3>{{ game.activeArea.name }}</h3>
+          <p>{{ game.localNpcMarkers.length }} NPC berada di wilayah ini · {{ game.formattedTime }} · rutinitas {{ game.localNpcMarkers[0]?.activity ?? 'harian' }}</p>
+          <div class="civic-event" v-for="event in game.civicEvents" :key="event.id" :class="{ resolved: event.resolved }">
+            <strong>{{ event.kind === 'pemilihan' ? '▣' : '◉' }} {{ event.title }}</strong><small>{{ event.description }}</small>
+            <div v-if="!event.resolved" class="civic-actions"><button @click="game.respondToCivicEvent(event.id, 'dialogue')">Buka dialog</button><button @click="game.respondToCivicEvent(event.id, 'service')">Tindak lanjuti · Rp150 Jt</button><button @click="game.respondToCivicEvent(event.id, 'security')">Amankan</button></div>
+            <small v-else>Respons dicatat dalam simulasi.</small>
+          </div>
+          <div class="npc-roster"><span v-for="npc in game.localNpcMarkers.slice(0, 8)" :key="npc.id"><i></i>{{ npc.id }} · {{ npc.role }} · {{ npc.activity }}</span></div>
+        </div>
         <div class="world-inspector-top"><span class="world-level-badge">{{ levelTitle }}</span><span class="equal-priority">● PRIORITAS 1.0</span></div>
         <h3>{{ game.selectedArea?.name ?? game.selectedRegion.name }}</h3>
         <div v-if="game.selectedArea" class="world-leader"><span class="world-avatar">{{ game.selectedArea.code.slice(-2) }}</span><span><strong>{{ game.selectedArea.leaderTitle }}</strong><small>{{ game.selectedArea.leaderName }} · pemimpin skenario fiktif</small></span></div>
@@ -53,9 +65,10 @@ watch(() => game.selectedAreaCode, () => { page.value = 0 })
           <div v-if="game.worldLoading" class="world-state">Memuat dataset wilayah…</div>
           <div v-else-if="game.worldError" class="world-state world-error"><span>{{ game.worldError }}</span><button @click="game.loadWorld()">Ulangi</button></div>
           <div v-else-if="children.length" class="world-children">
-            <button v-for="area in children" :key="area.code" class="world-child" @click="game.selectArea(area.code)"><span class="child-level">{{ area.level === 'province' ? 'P' : area.level === 'regency' ? 'K' : area.level === 'district' ? 'C' : 'D' }}</span><span class="child-name"><strong>{{ area.name }}</strong><small>{{ area.type }} · {{ area.leaderTitle }}</small></span><span class="child-priority">1.0</span></button>
+            <button v-for="area in children" :key="area.code" class="world-child" @click="game.selectArea(area.code)"><span class="child-level">{{ area.level === 'province' ? 'P' : area.level === 'regency' ? 'K' : area.level === 'district' ? 'C' : 'D' }}</span><span class="child-name"><strong>{{ area.name }}</strong><small>{{ area.type }} · {{ area.leaderTitle }}</small></span><span class="child-priority">{{ area.level === 'regency' ? 'MASUK ↗' : '1.0' }}</span></button>
             <div class="world-pagination"><button :disabled="page === 0" @click="page--">←</button><span>{{ page + 1 }} / {{ Math.max(1, Math.ceil(game.areaChildren.length / pageSize)) }}</span><button :disabled="(page + 1) * pageSize >= game.areaChildren.length" @click="page++">→</button></div>
           </div>
+          <button v-if="isLocalLevel && !game.activeArea" class="enter-local" @click="game.enterLocalSimulation()">Masuk & mulai simulasi lokal <span>→</span></button>
           <div v-else-if="game.worldReady" class="world-state">Desa/kelurahan terkecil. NPC tetap bergerak ke wilayah lain.</div>
           <div v-else class="world-state">Menunggu data 38 provinsi, kab/kota, kecamatan, dan desa/kelurahan…</div>
         </div>

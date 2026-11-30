@@ -1,4 +1,4 @@
-import type { AdministrativeArea, NpcAgent } from '../types/game'
+import type { AdministrativeArea, CivicEvent, NpcAgent } from '../types/game'
 
 export interface NpcMovementResult {
   agents: NpcAgent[]
@@ -8,10 +8,26 @@ export interface NpcMovementResult {
 export interface NpcWorld {
   byCode: Map<string, AdministrativeArea>
   villages: AdministrativeArea[]
+  childrenByCode: Map<string, AdministrativeArea[]>
 }
 
 export function createNpcWorld(areas: AdministrativeArea[]): NpcWorld {
-  return { byCode: new Map(areas.map((area) => [area.code, area])), villages: areas.filter((area) => area.level === 'village') }
+  const childrenByCode = new Map<string, AdministrativeArea[]>()
+  for (const area of areas) if (area.parentCode) childrenByCode.set(area.parentCode, [...(childrenByCode.get(area.parentCode) ?? []), area])
+  return { byCode: new Map(areas.map((area) => [area.code, area])), villages: areas.filter((area) => area.level === 'village'), childrenByCode }
+}
+
+function descendantVillages(areaCode: string, world: NpcWorld): AdministrativeArea[] {
+  const result: AdministrativeArea[] = []
+  const stack = [areaCode]
+  while (stack.length) {
+    const code = stack.pop()
+    if (!code) continue
+    const area = world.byCode.get(code)
+    if (area?.level === 'village') result.push(area)
+    else stack.push(...(world.childrenByCode.get(code) ?? []).map((child) => child.code))
+  }
+  return result
 }
 
 function randomIndex(seed: number, length: number): { seed: number; index: number } {
@@ -58,6 +74,8 @@ export function createNpcAgents(world: NpcWorld, seed: number, count = 24): NpcM
     const target = villages[destination.index]
     agents.push({
       id: `npc-${index + 1}`,
+      role: (['pegawai', 'pedagang', 'pelajar', 'warga'] as const)[index % 4],
+      activity: 'rumah',
       currentAreaCode: current.code,
       destinationCode: target.code,
       route: buildRoute(current.code, target.code, byCode),
@@ -69,14 +87,15 @@ export function createNpcAgents(world: NpcWorld, seed: number, count = 24): NpcM
   return { agents, seed: nextSeed }
 }
 
-export function advanceNpcAgents(agents: NpcAgent[], world: NpcWorld, seed: number): NpcMovementResult {
-  const { byCode, villages } = world
+export function advanceNpcAgents(agents: NpcAgent[], world: NpcWorld, seed: number, hour: number, scopeCode: string): NpcMovementResult {
+  const { byCode } = world
+  const villages = descendantVillages(scopeCode, world)
   if (byCode.size === 0 || villages.length === 0) return { agents, seed }
   let nextSeed = seed
   const nextAgents = agents.map((agent) => {
     let route = agent.route
     let destinationCode = agent.destinationCode
-    if (route.length === 0) {
+    if (route.length === 0 || !byCode.has(destinationCode) || !isWithin(destinationCode, scopeCode, byCode)) {
       const destination = randomIndex(nextSeed, villages.length)
       nextSeed = destination.seed
       destinationCode = villages[destination.index]?.code ?? agent.destinationCode
@@ -94,9 +113,40 @@ export function advanceNpcAgents(agents: NpcAgent[], world: NpcWorld, seed: numb
       destinationCode = villages[destination.index]?.code ?? destinationCode
       route = buildRoute(nextArea.code, destinationCode, byCode)
     } else route = remainingRoute
-    return { ...agent, currentAreaCode: nextArea.code, destinationCode, route, x: nextArea.x, y: nextArea.y }
+    const activity = (hour >= 7 && hour < 17 ? agent.role === 'pelajar' ? 'sekolah' : agent.role === 'pedagang' ? 'pasar' : agent.role === 'pegawai' ? 'kerja' : 'layanan publik'
+      : hour >= 17 && hour < 21 ? 'pasar' : 'rumah') as NpcAgent['activity']
+    return { ...agent, activity, currentAreaCode: nextArea.code, destinationCode, route, x: nextArea.x, y: nextArea.y }
   })
   return { agents: nextAgents, seed: nextSeed }
+}
+
+function isWithin(code: string, scopeCode: string, byCode: Map<string, AdministrativeArea>): boolean {
+  let area = byCode.get(code)
+  while (area) {
+    if (area.code === scopeCode) return true
+    area = area.parentCode ? byCode.get(area.parentCode) : undefined
+  }
+  return false
+}
+
+export function nextCivicEvent(day: number, scopeCode: string, seed: number, byCode: Map<string, AdministrativeArea>): { event?: CivicEvent; seed: number } {
+  const roll = randomIndex(seed, 100)
+  if (day % 30 !== 0 || roll.index > 34) return { seed: roll.seed }
+  const area = byCode.get(scopeCode)
+  if (!area || area.level === 'country' || area.level === 'province') return { seed: roll.seed }
+  const election = day % 120 === 0
+  return {
+    seed: roll.seed,
+    event: {
+      id: `civic-${scopeCode}-${day}`,
+      kind: election ? 'pemilihan' : 'demonstrasi',
+      title: election ? `Pemilihan daerah: ${area.name}` : `Aksi warga di ${area.name}`,
+      description: election ? 'Pemilihan simulasi berlangsung. Jaga akses informasi, layanan administrasi, dan proses yang transparan.' : 'Warga menyampaikan aspirasi tentang layanan dasar. Dialog dan tindak lanjut memengaruhi kepuasan wilayah.',
+      areaCode: scopeCode,
+      day,
+      resolved: false,
+    },
+  }
 }
 
 export function findAreaBreadcrumb(areaCode: string, byCode: Map<string, AdministrativeArea>): AdministrativeArea[] {
