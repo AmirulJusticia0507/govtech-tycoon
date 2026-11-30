@@ -115,8 +115,12 @@ export function parseAdministrativeData(files: { provinces: string; regencies: s
       const parent = byCode.get(parentCode)
       if (!parent) throw new Error(`Wilayah induk ${parentCode} tidak ditemukan untuk ${code}.`)
       const [x, y] = childPosition(code, parent, file.level)
-      const rawType = file.typeField ? row[file.typeField]?.trim().toUpperCase() : undefined
-      const type = rawType === 'URBAN-VILLAGE' ? 'KELURAHAN' : rawType === 'VILLAGE' ? 'DESA' : rawType || file.level.toUpperCase()
+      const rawType = file.typeField ? row[file.typeField]?.trim().toUpperCase().replaceAll('_', '-') : undefined
+      const type = rawType === 'CITY' || rawType === 'KOTA' ? 'KOTA'
+        : rawType === 'REGENCY' || rawType === 'KABUPATEN' ? 'KABUPATEN'
+          : rawType === 'URBAN-VILLAGE' || rawType === 'KELURAHAN' ? 'KELURAHAN'
+            : rawType === 'VILLAGE' || rawType === 'DESA' ? 'DESA'
+              : rawType || file.level.toUpperCase()
       const area: AdministrativeArea = { code, parentCode, name: requireField(row, file.nameField), level: file.level, type, ...governanceProfile(code, file.level, type), x, y }
       areas.push(area)
       byCode.set(code, area)

@@ -3,11 +3,18 @@ import { defineStore } from 'pinia'
 import { processTick } from '../engine/tickProcessor'
 import { canRegionPerform } from '../engine/authorityRules'
 import { getIncidentChoices } from '../engine/incidentCatalog'
+import type { SaveGame } from '../engine/saveManager'
+import {
+  createSaveGame,
+  loadFromLocalStorage,
+  parseSaveGame,
+  saveToLocalStorage,
+} from '../engine/saveManager'
 import { parseAdministrativeData } from '../engine/worldData'
 import { advanceNpcAgents, createNpcAgents, createNpcWorld, findAreaBreadcrumb, type NpcWorld } from '../engine/npcMovement'
 import type { ActivityEntry, AdministrativeArea, AgencyService, GameState, GovernmentRegion, IncidentEvent, NpcAgent, ServerNode } from '../types/game'
 
-const initialServices: AgencyService[] = [
+const serviceTemplates: AgencyService[] = [
   { id: 'dukcapil', regionId: 'dki', name: 'Kependudukan', acronym: 'DUK', category: 'Identitas warga', demandRps: 148, satisfactionScore: 94, isDigitized: true, isIntegrated: true, status: 'online' },
   { id: 'kesehatan', regionId: 'dki', name: 'Kesehatan', acronym: 'KES', category: 'Layanan kesehatan', demandRps: 126, satisfactionScore: 91, isDigitized: true, isIntegrated: true, status: 'online' },
   { id: 'perizinan', regionId: 'dki', name: 'Perizinan', acronym: 'IZN', category: 'Perizinan usaha', demandRps: 104, satisfactionScore: 87, isDigitized: true, isIntegrated: false, status: 'warning' },
@@ -62,6 +69,14 @@ const initialRegions: GovernmentRegion[] = [
   { id: 'papua-selatan', name: 'Papua Selatan', shortName: 'PAPUA SELATAN', level: 'provinsi', parentId: 'pusat', leaderTitle: 'Gubernur', leaderName: 'Pemimpin Provinsi', authority: ['Layanan provinsi', 'Konektivitas wilayah', 'Alokasi APBD provinsi'], budget: 10_900_000_000, satisfaction: 84, status: 'attention', x: 94, y: 62 },
 ]
 
+const provincialRegions = initialRegions.filter((region) => region.level === 'provinsi')
+const initialServices: AgencyService[] = provincialRegions.flatMap((region) => serviceTemplates.map((service) => ({
+  ...service,
+  id: `${region.id}-${service.id}`,
+  regionId: region.id,
+  demandRps: service.demandRps / provincialRegions.length,
+})))
+
 const initialLog: ActivityEntry[] = [
   { id: 3, time: '08:42', message: 'Sinkronisasi data Dukcapil selesai', type: 'success' },
   { id: 2, time: '08:36', message: 'Latensi GovCloud kembali normal', type: 'info' },
@@ -96,6 +111,7 @@ export const useGameStore = defineStore('game', () => {
   const staffCount = ref(4)
   const networkLevel = ref(1)
   const techUnlocks = ref<string[]>([])
+  const soundEnabled = ref(localStorage.getItem('govtech-sound') === 'true')
   const servers = ref<ServerNode[]>(initialServers)
   const regions = ref<GovernmentRegion[]>(initialRegions)
   const selectedRegionId = ref('dki')
@@ -114,6 +130,7 @@ export const useGameStore = defineStore('game', () => {
   const areaBreadcrumb = computed(() => findAreaBreadcrumb(selectedAreaCode.value, administrativeIndex.value))
   const npcMarkers = computed(() => npcs.value.map((npc) => ({ ...npc, areaName: administrativeIndex.value.get(npc.currentAreaCode)?.name ?? 'Indonesia' })))
   const services = ref<AgencyService[]>(initialServices)
+  const regionServices = computed(() => services.value.filter((service) => service.regionId === selectedRegionId.value))
   const incidents = ref<IncidentEvent[]>([])
   const trafficHistory = ref([38, 42, 39, 48, 45, 55, 52, 61, 58, 68, 65, 74, 70, 79, 77, 86, 82, 92, 90, 99, 94, 108, 103, 115, 112, 126, 121, 137, 131, 146])
   const satisfactionHistory = ref([82, 83, 82, 84, 85, 84, 86, 86, 87, 86, 88, 88, 89, 88, 90, 89, 90, 91, 90, 91, 92, 91, 92, 93, 92, 93, 92, 93, 94, 92])
@@ -122,6 +139,95 @@ export const useGameStore = defineStore('game', () => {
 
   const budget = computed(() => ({ balance: budgetBalance.value, dailyOperatingCost, quarterlyBaseBudget, lastDailyNet: lastDailyNet.value }))
   const formattedTime = computed(() => `${String(hour.value).padStart(2, '0')}:00`)
+
+  function currentState(): GameState {
+    return {
+      day: day.value, hour: hour.value, speed: speed.value, satisfaction: satisfaction.value,
+      totalRequests: totalRequests.value, errorRate: errorRate.value, seed: seed.value,
+      staffCount: staffCount.value, networkLevel: networkLevel.value, techUnlocks: [...techUnlocks.value],
+      budget: { ...budget.value }, servers: servers.value.map((server) => ({ ...server })),
+      services: services.value.map((service) => ({ ...service })), incidents: incidents.value.map((incident) => ({ ...incident })),
+      trafficHistory: [...trafficHistory.value], satisfactionHistory: [...satisfactionHistory.value], log: log.value.map((entry) => ({ ...entry })),
+    }
+  }
+
+  function applySave(save: SaveGame): void {
+    const state = save.state
+    day.value = state.day
+    hour.value = state.hour
+    satisfaction.value = state.satisfaction
+    totalRequests.value = state.totalRequests
+    errorRate.value = state.errorRate
+    seed.value = state.seed
+    staffCount.value = state.staffCount
+    networkLevel.value = state.networkLevel
+    techUnlocks.value = [...state.techUnlocks]
+    budgetBalance.value = state.budget.balance
+    lastDailyNet.value = state.budget.lastDailyNet
+    servers.value = state.servers.map((server) => ({ ...server }))
+    services.value = state.services.map((service) => ({ ...service }))
+    incidents.value = state.incidents.map((incident) => ({ ...incident }))
+    trafficHistory.value = [...state.trafficHistory]
+    satisfactionHistory.value = [...state.satisfactionHistory]
+    log.value = state.log.map((entry) => ({ ...entry }))
+  }
+
+  function saveNow(): void {
+    saveToLocalStorage(createSaveGame(currentState()))
+    log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: 'State disimpan ke localStorage', type: 'info' })
+  }
+
+  function loadSaveFromStorage(): boolean {
+    const save = loadFromLocalStorage()
+    if (!save) return false
+    applySave(save)
+    return true
+  }
+
+  function exportSave(): void {
+    const save = createSaveGame(currentState())
+    const blob = new Blob([JSON.stringify(save, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'govtech-save.json'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function importSave(file: File): Promise<boolean> {
+    const text = await file.text()
+    const save = parseSaveGame(text)
+    if (!save) return false
+    applySave(save)
+    log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: 'Save JSON berhasil diimpor', type: 'success' })
+    return true
+  }
+
+  function toggleSound(): void {
+    soundEnabled.value = !soundEnabled.value
+    localStorage.setItem('govtech-sound', String(soundEnabled.value))
+  }
+
+  function playTone(frequency: number, duration: number): void {
+    try {
+      const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!AudioContextClass) return
+      const context = new AudioContextClass()
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.frequency.value = frequency
+      gain.gain.value = 0.05
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.start()
+      oscillator.stop(context.currentTime + duration)
+      oscillator.onended = () => { void context.close() }
+    } catch {
+      // Ignore browsers without Web Audio support.
+    }
+  }
+
   const selectedRegion = computed(() => regions.value.find((region) => region.id === selectedRegionId.value) ?? regions.value[0])
 
   function stopTimer(): void {
@@ -153,11 +259,15 @@ export const useGameStore = defineStore('game', () => {
       npcs.value = movement.agents
       seed.value = movement.seed
     }
-    if (result.newIncident) log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: result.newIncident.title, type: 'warning' })
+    if (result.newIncident) {
+      log.value = addLog(log.value, { id: Date.now(), time: formattedTime.value, message: result.newIncident.title, type: 'warning' })
+      if (soundEnabled.value) playTone(440, 0.12)
+    }
     if (result.dayClosed) {
       trafficHistory.value = [...trafficHistory.value.slice(1), Math.round(result.totalRequests / 5)]
       satisfactionHistory.value = [...satisfactionHistory.value.slice(1), result.satisfaction]
       log.value = addLog(log.value, { id: Date.now(), time: '00:00', message: `Operasional harian tercatat · hari ${result.day}`, type: 'info' })
+      saveToLocalStorage(createSaveGame(currentState()))
     }
     if (result.quarterClosed) log.value = addLog(log.value, { id: Date.now() + 1, time: '00:00', message: 'Evaluasi dan pencairan APBD kuartalan selesai', type: 'success' })
   }
@@ -169,7 +279,7 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function integrateService(serviceId: string): void {
-    const service = services.value.find((item) => item.id === serviceId)
+    const service = services.value.find((item) => item.id === serviceId || item.id === `${selectedRegionId.value}-${serviceId}`)
     const region = regions.value.find((item) => item.id === service?.regionId)
     if (!service || !region || !canRegionPerform(region, 'local-service') || service.isIntegrated || region.budget < 450_000_000 || budgetBalance.value < 450_000_000) return
     budgetBalance.value -= 450_000_000
@@ -303,8 +413,9 @@ export const useGameStore = defineStore('game', () => {
     day, hour, speed, satisfaction, totalRequests, errorRate, seed, budgetBalance, dailyOperatingCost,
     quarterlyBaseBudget, lastDailyNet, servers, regions, selectedRegionId, selectedRegion, administrativeAreas, areasLoaded,
     selectedAreaCode, selectedArea, areaChildren, areaBreadcrumb, npcs, npcMarkers, worldLoading, worldError, worldReady,
-    services, incidents, trafficHistory, satisfactionHistory, log, budget, formattedTime,
-    staffCount, networkLevel, techUnlocks,
+    services, regionServices, incidents, trafficHistory, satisfactionHistory, log, budget, formattedTime,
+    staffCount, networkLevel, techUnlocks, soundEnabled,
     setSpeed, integrateService, buyServer, respondToIncident, hireStaff, upgradeNetwork, unlockTech, resolveIncident, selectRegion, selectArea, upOneLevel, loadWorld,
+    saveNow, loadSaveFromStorage, exportSave, importSave, toggleSound,
   }
 })

@@ -34,9 +34,9 @@ Roadmap ini mencatat urutan implementasi. Item dicentang setelah perubahan benar
 
 ## Fase 5: Save dan Balancing
 
-- [ ] Tambahkan autosave localStorage dengan versi skema dan validasi impor/ekspor JSON.
-- [ ] Kalibrasi biaya, event, IKM, dan anggaran melalui simulasi tiga kuartal.
-- [ ] Tambahkan efek suara opsional setelah UX inti stabil.
+- [x] Tambahkan autosave localStorage dengan versi skema dan validasi impor/ekspor JSON.
+- [x] Kalibrasi biaya, event, IKM, dan anggaran melalui simulasi tiga kuartal.
+- [x] Tambahkan efek suara opsional setelah UX inti stabil.
 
 ## Kriteria Selesai MVP
 
