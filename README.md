@@ -3,7 +3,13 @@
 
 Game simulasi manajemen infrastruktur digital dan layanan publik (*GovTech Tycoon*) berbasis web. Pemain berperan sebagai Kepala Dinas / Arsitek Sistem Pemerintahan yang bertugas memodernisasi layanan publik kota dari sistem manual terpisah (*silo*) menjadi ekosistem digital terintegrasi, stabil, dan aman.
 
-## Fitur Utama (MVP)
+## Fitur Saat Ini
+
+- Dashboard Command Center responsif dengan topologi jaringan, metrik, layanan, anggaran, dan aktivitas sistem.
+- Simulasi tick per jam dengan kontrol `Pause`, `1x`, `2x`, dan `4x`.
+- Integrasi layanan Data Hub, kapasitas server, IKM, insiden sederhana, dan perubahan anggaran periodik.
+
+## Target Fitur MVP
 
 - **Simulasi Tick-Based Real-Time:** Siklus harian/mingguan yang menghitung trafik warga, beban server, pengeluaran operasional, dan Indeks Kepuasan Masyarakat (IKM).
 - **Manajemen Infrastruktur & Topologi:** Pengadaan server (*on-premise* vs *cloud*), jaringan fiber optik, dan perangkat lapangan (CCTV AI).
@@ -12,9 +18,9 @@ Game simulasi manajemen infrastruktur digital dan layanan publik (*GovTech Tycoo
 
 ## Tech Stack
 
-- **Frontend:** Vue 3 (Composition API) + TypeScript + Tailwind CSS
+- **Frontend:** Vue 3 (Composition API) + TypeScript + Vite
 - **State Management:** Pinia (menyimpan *game state*, keuangan, dan metrik simulasi)
-- **Visualisasi & Map:** Canvas / SVG Interactive Topology + Lucide Icons
+- **Visualisasi & Map:** SVG dan CSS
 - **Backend (Opsional - Fase 2):** Python FastAPI + PostgreSQL (untuk *cloud save* dan *leaderboard* efisiensi kota)
 
 ## Cara Menjalankan (Local Development)
@@ -28,4 +34,10 @@ npm run dev
 
 # 3. Build untuk produksi
 npm run build
+```
+
+Pemeriksaan tipe TypeScript:
+
+```bash
+npm run type-check
 ```

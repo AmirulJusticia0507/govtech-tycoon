@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { useGameStore } from './stores/useGameStore'
+
+const game = useGameStore()
+const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
+const compactMoney = (value: number) => `Rp ${(value / 1_000_000_000).toFixed(2).replace('.', ',')} M`
+const compactNumber = (value: number) => new Intl.NumberFormat('id-ID').format(value)
+const trafficLine = computed(() => game.trafficHistory.map((value, index) => `${(index / (game.trafficHistory.length - 1)) * 100},${100 - value / 1.5}`).join(' '))
+const satisfactionLine = computed(() => game.satisfactionHistory.map((value, index) => `${(index / (game.satisfactionHistory.length - 1)) * 100},${100 - value}`).join(' '))
+const activeServiceCount = computed(() => game.services.filter((service) => service.status === 'online').length)
+
+function keyHandler(event: KeyboardEvent): void {
+  if (event.code === 'Space' && (event.target as HTMLElement).tagName !== 'BUTTON') {
+    event.preventDefault()
+    game.setSpeed(game.speed === 0 ? 1 : 0)
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', keyHandler))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', keyHandler)
+  game.setSpeed(0)
+})
+</script>
+
+<template>
+  <main class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="GovTech Tycoon beranda">
+        <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 9.5v13L16 29 5 22.5v-13L16 3Z"/><path d="M16 9v14M9.8 12.5l12.4 7M22.2 12.5l-12.4 7"/></svg></span>
+        <span class="brand-text">gov<span>tech</span><small>TYCOON / NOC</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Navigasi utama">
+        <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span> Overview <span class="nav-current"></span></a>
+        <a class="nav-link" href="#topology"><span class="nav-icon">⌘</span> Infrastruktur</a>
+        <a class="nav-link" href="#services"><span class="nav-icon">▤</span> Layanan Publik</a>
+        <a class="nav-link" href="#incidents"><span class="nav-icon">◎</span> Pusat Insiden <span v-if="game.incidents.length" class="nav-badge">{{ game.incidents.length }}</span></a>
+        <a class="nav-link" href="#reports"><span class="nav-icon">⌁</span> Analitik</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="season-card"><div class="season-head"><span class="season-dot"></span> MUSIM ANGGARAN</div><strong>Q1 <span>2026</span></strong><div class="season-progress"><i :style="{ width: `${(game.day % 90) / 90 * 100}%` }"></i></div><div class="season-meta"><span>Hari {{ game.day }} dari 90</span><span>{{ Math.round((game.day % 90) / 90 * 100) }}%</span></div></div>
+        <div class="user-profile"><div class="avatar">AD</div><div><strong>Admin Daerah</strong><small>Kepala Transformasi Digital</small></div><span class="profile-menu">···</span></div>
+      </div>
+    </aside>
+
+    <section class="main-column" id="overview">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Command Center</span><b>/</b><strong>Overview</strong></div>
+        <div class="topbar-right"><span class="environment"><i></i> PRODUCTION SIM</span><span class="top-divider"></span><span class="date-display"><span class="calendar-icon">▦</span> 18 Maret 2026 <span class="date-chevron">⌄</span></span><button class="icon-button" aria-label="Notifikasi"><span>♧</span><i></i></button></div>
+      </header>
+
+      <div class="content">
+        <section class="welcome-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> RABU, 18 MARET 2026 <span class="eyebrow-sep">/</span> SIKLUS {{ String(Math.floor((game.day - 1) / 90) + 1).padStart(2, '0') }}</div><h1>Command <span>Center</span></h1><p>Pantau kesehatan ekosistem digital kota secara real-time.</p></div><div class="welcome-actions"><button class="outline-button"><span>↗</span> Unduh laporan</button><button class="primary-button" @click="game.integrateService('perizinan')"><span>＋</span> Integrasi baru</button></div></section>
+
+        <section class="metrics-grid" aria-label="Metrik utama">
+          <article class="metric-card satisfaction-card"><div class="metric-top"><span class="metric-label">INDEKS KEPUASAN MASYARAKAT</span><span class="metric-symbol">◎</span></div><div class="metric-value">{{ game.satisfaction }}<small>/100</small><span class="trend positive">↗ 2,4%</span></div><div class="metric-foot"><span class="status-pill healthy"><i></i> Sangat baik</span><span>dibanding bulan lalu</span></div><svg class="sparkline green" viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true"><polyline :points="satisfactionLine"/></svg></article>
+          <article class="metric-card budget-card"><div class="metric-top"><span class="metric-label">SISA APBD DIGITAL</span><span class="metric-symbol">◈</span></div><div class="metric-value money">{{ compactMoney(game.budgetBalance) }}</div><div class="metric-foot"><span class="trend positive">↗ 8,2%</span><span>pagu kuartal berjalan</span></div><div class="budget-bar"><i :style="{ width: `${Math.max(12, game.budgetBalance / 30_000_000_000 * 100)}%` }"></i></div><div class="budget-caption"><span>Terpakai 38,5%</span><span>{{ rupiah.format(game.dailyOperatingCost) }}<small> / hari</small></span></div></article>
+          <article class="metric-card traffic-card"><div class="metric-top"><span class="metric-label">TRAFIK LAYANAN</span><span class="live-label"><i></i> LIVE</span></div><div class="metric-value">{{ compactNumber(game.totalRequests) }}<small> req/s</small><span class="trend positive">↗ 12,8%</span></div><div class="metric-foot"><span class="metric-note">Puncak hari ini</span><span>1.284 req/s</span></div><svg class="sparkline blue" viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true"><polyline :points="trafficLine"/></svg></article>
+          <article class="metric-card availability-card"><div class="metric-top"><span class="metric-label">KETERSEDIAAN SISTEM</span><span class="metric-symbol">⌁</span></div><div class="metric-value">99,98<small>%</small><span class="trend positive">↗ 0,04%</span></div><div class="metric-foot"><span class="metric-note">SLA tercapai</span><span class="status-pill healthy"><i></i> Stabil</span></div><div class="uptime-bars"><i v-for="n in 30" :key="n" :class="n === 8 || n === 21 ? 'uptime-warn' : ''"></i></div></article>
+        </section>
+
+        <section class="middle-grid">
+          <article class="panel topology-panel" id="topology">
+            <div class="panel-heading"><div><div class="section-kicker">INFRASTRUKTUR KOTA</div><h2>Topologi jaringan</h2></div><button class="panel-menu" aria-label="Opsi topologi">···</button></div>
+            <div class="topology-legend"><span><i class="legend-dot green-dot"></i> Sistem normal</span><span><i class="legend-dot amber-dot"></i> Perlu perhatian</span><span class="legend-live"><i></i> Aliran data aktif</span></div>
+            <div class="topology-canvas">
+              <div class="grid-glow"></div>
+              <svg class="network-lines" viewBox="0 0 700 280" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="flow" x1="0" x2="1"><stop stop-color="#24384a"/><stop offset=".5" stop-color="#42e5af"/><stop offset="1" stop-color="#24384a"/></linearGradient></defs><path class="wire" d="M350 140 132 60M350 140 130 140M350 140 134 221M350 140 566 60M350 140 570 140M350 140 566 221"/><path class="wire-active" d="M350 140 132 60M350 140 570 140M350 140 566 221"/><path class="wire-dash" d="M350 140 130 140M350 140 134 221M350 140 566 60"/></svg>
+              <div class="network-node agency-node node-duk"><span class="node-symbol">⌂</span><span class="node-name">DUKCAPIL</span><i class="node-state"></i></div>
+              <div class="network-node agency-node node-health"><span class="node-symbol">✚</span><span class="node-name">DINKES</span><i class="node-state"></i></div>
+              <div class="network-node agency-node node-permit"><span class="node-symbol">▤</span><span class="node-name">PERIZINAN</span><i class="node-state warn"></i></div>
+              <div class="network-node agency-node node-social"><span class="node-symbol">◉</span><span class="node-name">DINSOS</span><i class="node-state"></i></div>
+              <div class="network-node agency-node node-transport"><span class="node-symbol">⇄</span><span class="node-name">DISHUB</span><i class="node-state"></i></div>
+              <div class="network-node agency-node node-tax"><span class="node-symbol">▣</span><span class="node-name">BAPENDA</span><i class="node-state"></i></div>
+              <div class="hub-node"><span class="hub-orbit orbit-one"></span><span class="hub-orbit orbit-two"></span><div class="hub-core"><span>✳</span></div><strong>DATA HUB</strong><small>ESB · v2.4.1</small></div>
+              <div class="canvas-caption"><span>INTEGRASI AKTIF <b>4/6</b></span><span>LATENSI RATA-RATA <b>24 ms</b></span></div>
+            </div>
+            <div class="topology-footer"><span><i class="footer-pulse"></i> Sinkronisasi terakhir {{ game.formattedTime }} WIB</span><button class="text-action">Lihat infrastruktur <span>→</span></button></div>
+          </article>
+
+          <article class="panel incident-panel" id="incidents">
+            <div class="panel-heading"><div><div class="section-kicker">STATUS OPERASIONAL</div><h2>Pusat insiden <span class="count-badge">{{ game.incidents.length }}</span></h2></div><button class="text-action all-incidents">Semua <span>→</span></button></div>
+            <div v-if="game.incidents.length" class="incident-list"><div v-for="incident in game.incidents" :key="incident.id" class="incident-item critical-item"><span class="incident-icon">!</span><div class="incident-copy"><strong>{{ incident.title }}</strong><span>{{ incident.description }}</span><small>Prioritas {{ incident.severity }} · {{ incident.timeRemainingTicks }} jam tersisa</small></div><button class="resolve-button" @click="game.resolveIncident(incident.id)">Tangani</button></div></div>
+            <div v-else class="incident-list"><div class="incident-item warning-item"><span class="incident-icon">⌁</span><div class="incident-copy"><strong>Integrasi Perizinan tertunda</strong><span>Data belum tersinkron dengan Data Hub</span><small>PERINGATAN · 12 menit lalu</small></div><button class="item-more" aria-label="Detail insiden">···</button></div><div class="incident-item info-item"><span class="incident-icon">↗</span><div class="incident-copy"><strong>Lonjakan trafik terdeteksi</strong><span>Portal layanan warga · +18% dari rata-rata</span><small>INFORMASI · 38 menit lalu</small></div><button class="item-more" aria-label="Detail insiden">···</button></div></div>
+            <div class="incident-summary"><div class="summary-icon">✓</div><div><strong>Semua sistem terkendali</strong><span>Tidak ada insiden kritis yang aktif.</span></div><span class="summary-chevron">⌄</span></div>
+            <div class="incident-footer"><span><i class="status-indicator"></i> Pemantauan otomatis aktif</span><span>Terakhir diperbarui 1 mnt lalu</span></div>
+          </article>
+        </section>
+
+        <section class="bottom-grid" id="services">
+          <article class="panel services-panel"><div class="panel-heading"><div><div class="section-kicker">EKOSISTEM DIGITAL</div><h2>Layanan publik <span class="service-total">{{ String(game.services.length).padStart(2, '0') }} LAYANAN</span></h2></div><button class="text-action">Direktori <span>→</span></button></div><div class="service-table"><div class="table-head"><span>INSTANSI</span><span>STATUS</span><span>KEPUASAN</span><span>TRAFIK</span><span>INTEGRASI</span><span></span></div><div v-for="service in game.services" :key="service.id" class="service-row"><div class="agency-cell"><span class="agency-avatar" :class="`avatar-${service.id}`">{{ service.acronym.slice(0, 1) }}</span><span><strong>{{ service.name }}</strong><small>{{ service.category }}</small></span></div><div><span class="table-status" :class="service.status"><i></i>{{ service.status === 'online' ? 'Online' : service.status === 'warning' ? 'Waspada' : 'Kritis' }}</span></div><div class="score-cell"><strong>{{ service.satisfactionScore }}<small>%</small></strong><span class="mini-progress"><i :style="{ width: `${service.satisfactionScore}%` }"></i></span></div><div class="traffic-cell">{{ compactNumber(service.demandRps) }} <small>req/s</small></div><div><span class="integration-status" :class="service.isIntegrated ? 'connected' : 'disconnected'"><i></i>{{ service.isIntegrated ? 'Terhubung' : 'Belum terhubung' }}</span></div><div><button v-if="!service.isIntegrated" class="connect-button" @click="game.integrateService(service.id)">Hubungkan</button><button v-else class="row-menu" aria-label="Opsi layanan">···</button></div></div></div></article>
+
+          <article class="panel activity-panel" id="reports"><div class="panel-heading"><div><div class="section-kicker">LOG SISTEM</div><h2>Aktivitas terkini</h2></div><button class="panel-menu" aria-label="Opsi aktivitas">···</button></div><div class="activity-list"><div v-for="entry in game.log.slice(0, 4)" :key="entry.id" class="activity-item"><span class="activity-dot" :class="entry.type"></span><div><span class="activity-time">{{ entry.time }} WIB</span><strong>{{ entry.message }}</strong></div></div></div><button class="activity-link">Lihat semua aktivitas <span>→</span></button></article>
+        </section>
+        <footer class="page-footer"><span>GOVTECH TYCOON <b>·</b> COMMAND CENTER</span><span>SIMULASI {{ game.formattedTime }} WIB <b>·</b> HARI {{ game.day }} <b>·</b> v0.1.0-alpha</span></footer>
+      </div>
+    </section>
+
+    <aside class="right-rail"><div class="rail-top"><span class="rail-label">SIMULASI</span><div class="simulation-clock"><span class="clock-dot" :class="{ paused: game.speed === 0 }"></span>{{ game.speed === 0 ? 'DIJEDA' : 'BERJALAN' }}</div></div><div class="clock-display"><span>WAKTU DALAM GAME</span><strong>{{ game.formattedTime }}<small> WIB</small></strong><div class="game-date"><span>◷</span> HARI {{ String(game.day).padStart(2, '0') }}, TAHUN 2026</div></div><div class="speed-control"><div class="control-label">KECEPATAN SIMULASI <span>SPACE</span></div><div class="speed-buttons"><button v-for="option in [0, 1, 2, 4] as const" :key="option" :class="{ selected: game.speed === option }" @click="game.setSpeed(option)">{{ option === 0 ? 'Ⅱ' : `${option}×` }}</button></div></div><div class="rail-divider"></div><div class="rail-status"><div class="rail-section-title">STATUS OPERASIONAL <button>···</button></div><div class="status-row"><span><i class="status-bullet green-bullet"></i> Layanan aktif</span><strong>{{ activeServiceCount }}<small> / {{ game.services.length }}</small></strong></div><div class="status-row"><span><i class="status-bullet blue-bullet"></i> Server online</span><strong>{{ game.servers.length }}<small> node</small></strong></div><div class="status-row"><span><i class="status-bullet amber-bullet"></i> Insiden terbuka</span><strong>{{ game.incidents.length.toString().padStart(2, '0') }}<small> tiket</small></strong></div></div><div class="rail-divider"></div><div class="capacity-section"><div class="rail-section-title">KAPASITAS INFRASTRUKTUR <span>⋯</span></div><div v-for="server in game.servers" :key="server.id" class="capacity-item"><div class="capacity-head"><span><i class="server-indicator" :class="server.currentLoad > 75 ? 'warn' : ''"></i>{{ server.name }}</span><strong>{{ server.currentLoad }}%</strong></div><div class="capacity-bar"><i :class="server.currentLoad > 75 ? 'bar-warn' : ''" :style="{ width: `${server.currentLoad}%` }"></i></div><div class="capacity-meta"><span>{{ server.location }}</span><span>{{ server.health }}% health</span></div></div><div class="capacity-note"><span>↗</span><div><strong>Headroom tersedia</strong><small>{{ compactNumber(game.servers.reduce((sum, server) => sum + server.capacityRps, 0) - game.totalRequests) }} req/s kapasitas tersisa</small></div></div></div><div class="rail-divider"></div><div class="budget-rail"><div class="rail-section-title">RINGKASAN ANGGARAN <button>···</button></div><div class="budget-rail-main"><span>Saldo tersedia</span><strong>{{ compactMoney(game.budgetBalance) }}</strong></div><div class="budget-rail-item"><span>Pengeluaran hari ini</span><strong class="expense">− {{ compactMoney(game.dailyOperatingCost) }}</strong></div><div class="budget-rail-item"><span>Proyeksi akhir kuartal</span><strong>{{ compactMoney(Math.max(0, game.budgetBalance - game.dailyOperatingCost * (90 - (game.day % 90)))) }}</strong></div><button class="budget-detail">Buka laporan keuangan <span>→</span></button></div><div class="rail-footer"><span class="secure-badge">◈</span><span>SECURE CONNECTION<small>TLS 1.3 · ENKRIPSI AKTIF</small></span><i class="secure-dot"></i></div></aside>
+  </main>
+</template>

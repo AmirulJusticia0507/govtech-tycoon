@@ -1,0 +1,64 @@
+export type IncidentSeverity = 'low' | 'medium' | 'critical'
+
+export interface ServerNode {
+  id: string
+  name: string
+  location: string
+  capacityRps: number
+  currentLoad: number
+  health: number
+  securityLevel: number
+  powerUsageKw: number
+}
+
+export interface AgencyService {
+  id: string
+  name: string
+  acronym: string
+  category: string
+  demandRps: number
+  satisfactionScore: number
+  isDigitized: boolean
+  isIntegrated: boolean
+  status: 'online' | 'warning' | 'critical'
+}
+
+export interface IncidentEvent {
+  id: string
+  title: string
+  description: string
+  severity: IncidentSeverity
+  timeRemainingTicks: number
+  impactPerTick: number
+}
+
+export interface BudgetState {
+  balance: number
+  dailyOperatingCost: number
+  quarterlyBaseBudget: number
+  lastDailyNet: number
+}
+
+export interface GameState {
+  day: number
+  hour: number
+  speed: 0 | 1 | 2 | 4
+  satisfaction: number
+  totalRequests: number
+  errorRate: number
+  seed: number
+  budget: BudgetState
+  servers: ServerNode[]
+  services: AgencyService[]
+  incidents: IncidentEvent[]
+  trafficHistory: number[]
+  satisfactionHistory: number[]
+  log: ActivityEntry[]
+}
+
+export interface ActivityEntry {
+  id: number
+  time: string
+  message: string
+  type: 'success' | 'warning' | 'critical' | 'info'
+}
