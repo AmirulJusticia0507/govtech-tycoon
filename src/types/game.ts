@@ -1,4 +1,4 @@
-export type IncidentSeverity = 'low' | 'medium' | 'critical'
+﻿export type IncidentSeverity = 'low' | 'medium' | 'critical'
 
 export interface ServerNode {
   id: string

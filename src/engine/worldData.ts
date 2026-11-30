@@ -1,16 +1,7 @@
-import type { AdministrativeArea, AdministrativeLevel } from '../types/game'
+﻿import type { AdministrativeArea, AdministrativeLevel } from '../types/game'
+import { provincePositions } from './provincePositions'
 
 type CsvRow = Record<string, string>
-
-const provincePositions: Record<string, [number, number]> = {
-  '11': [12, 24], '12': [23, 36], '13': [22, 48], '14': [21, 41], '15': [23, 50],
-  '16': [29, 57], '17': [26, 60], '18': [31, 65], '19': [36, 55], '21': [32, 37],
-  '31': [39, 70], '32': [43, 72], '33': [50, 73], '34': [49, 77], '35': [57, 74], '36': [35, 69],
-  '51': [65, 78], '52': [70, 80], '53': [77, 82], '61': [47, 40], '62': [52, 54], '63': [60, 56],
-  '64': [57, 48], '65': [57, 34], '71': [67, 37], '72': [67, 51], '73': [74, 59], '74': [74, 63],
-  '75': [69, 44], '76': [63, 58], '81': [80, 54], '82': [82, 43], '91': [92, 50], '92': [86, 46], '93': [94, 62],
-  '94': [90, 56], '95': [94, 43], '96': [83, 52],
-}
 
 function rowsFromCsv(text: string): CsvRow[] {
   const rows: string[][] = []

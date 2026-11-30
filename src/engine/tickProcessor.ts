@@ -1,4 +1,4 @@
-import type { AgencyService, GameState, IncidentEvent, ServerNode } from '../types/game'
+﻿import type { AgencyService, GameState, IncidentEvent, ServerNode } from '../types/game'
 import { nextRandom as rngNextRandom } from './rng'
 import { pickIncident } from './incidentCatalog'
 import {

@@ -1,4 +1,4 @@
-import type { GameState, IncidentEvent, IncidentSeverity } from '../types/game'
+﻿import type { GameState, IncidentEvent, IncidentSeverity } from '../types/game'
 import { nextRandom } from './rng'
 
 export interface IncidentChoice {

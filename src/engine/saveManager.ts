@@ -1,4 +1,4 @@
-import type { GameState } from '../types/game'
+﻿import type { GameState } from '../types/game'
 
 export const SAVE_VERSION = 'save_v1'
 export const SAVE_STORAGE_KEY = 'govtech-tycoon-save'

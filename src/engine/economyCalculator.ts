@@ -1,4 +1,4 @@
-export interface BudgetPeriodInput {
+﻿export interface BudgetPeriodInput {
   balance: number
   dailyOperatingCost: number
   quarterlyBaseBudget: number

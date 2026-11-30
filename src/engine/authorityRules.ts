@@ -1,4 +1,4 @@
-import type { AuthorityLevel, GovernmentRegion } from '../types/game'
+﻿import type { AuthorityLevel, GovernmentRegion } from '../types/game'
 
 export type RegionalAction = 'national-policy' | 'interprovince-network' | 'regional-budget' | 'local-service'
 

@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue'
+﻿import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { processTick } from '../engine/tickProcessor'
 import { canRegionPerform } from '../engine/authorityRules'
@@ -11,7 +11,7 @@ import {
   saveToLocalStorage,
 } from '../engine/saveManager'
 import { parseAdministrativeData } from '../engine/worldData'
-import { advanceNpcAgents, createNpcAgents, createNpcWorld, findAreaBreadcrumb, nextCivicEvent, type NpcWorld } from '../engine/npcMovement'
+import { advanceNpcAgents, createLocalNpcAgents, createNpcAgents, createNpcWorld, findAreaBreadcrumb, nextCivicEvent, type NpcWorld } from '../engine/npcMovement'
 import type { ActivityEntry, AdministrativeArea, AgencyService, CivicEvent, GameState, GovernmentRegion, IncidentEvent, NpcAgent, ServerNode } from '../types/game'
 
 const serviceTemplates: AgencyService[] = [
@@ -23,8 +23,8 @@ const serviceTemplates: AgencyService[] = [
 ]
 
 const initialServers: ServerNode[] = [
-  { id: 'dc-1', name: 'Pusat Data Kota', location: 'Jakarta Selatan · DC-01', capacityRps: 820, currentLoad: 64, health: 98, securityLevel: 92, powerUsageKw: 24.8 },
-  { id: 'cloud-1', name: 'GovCloud Cluster', location: 'Zona cloud · ap-southeast-3', capacityRps: 560, currentLoad: 42, health: 100, securityLevel: 96, powerUsageKw: 12.4 },
+  { id: 'dc-1', name: 'Pusat Data Kota', location: 'Jakarta Selatan  DC-01', capacityRps: 820, currentLoad: 64, health: 98, securityLevel: 92, powerUsageKw: 24.8 },
+  { id: 'cloud-1', name: 'GovCloud Cluster', location: 'Zona cloud  ap-southeast-3', capacityRps: 560, currentLoad: 42, health: 100, securityLevel: 96, powerUsageKw: 12.4 },
 ]
 
 const initialRegions: GovernmentRegion[] = [
@@ -266,7 +266,7 @@ export const useGameStore = defineStore('game', () => {
     services.value = result.services
     incidents.value = result.incidents
     if (worldReady.value && npcWorld.value) {
-      const movement = advanceNpcAgents(npcs.value, npcWorld.value, seed.value, result.hour, activeAreaCode.value || 'ID')
+      const movement = advanceNpcAgents(npcs.value, npcWorld.value, seed.value, hour.value, activeAreaCode.value || 'ID')
       npcs.value = movement.agents
       seed.value = movement.seed
       if (activeAreaCode.value && result.hour === 0 && npcWorld.value) {
@@ -282,7 +282,7 @@ export const useGameStore = defineStore('game', () => {
     if (result.dayClosed) {
       trafficHistory.value = [...trafficHistory.value.slice(1), Math.round(result.totalRequests / 5)]
       satisfactionHistory.value = [...satisfactionHistory.value.slice(1), result.satisfaction]
-      log.value = addLog(log.value, { id: Date.now(), time: '00:00', message: `Operasional harian tercatat · hari ${result.day}`, type: 'info' })
+      log.value = addLog(log.value, { id: Date.now(), time: '00:00', message: `Operasional harian tercatat  hari ${result.day}`, type: 'info' })
       saveToLocalStorage(createSaveGame(currentState()))
     }
     if (result.quarterClosed) log.value = addLog(log.value, { id: Date.now() + 1, time: '00:00', message: 'Evaluasi dan pencairan APBD kuartalan selesai', type: 'success' })
@@ -314,7 +314,7 @@ export const useGameStore = defineStore('game', () => {
       {
         id: `dc-${index}`,
         name: `Server Tambahan ${index}`,
-        location: 'Zona cloud · node baru',
+        location: 'Zona cloud  node baru',
         capacityRps: 420,
         currentLoad: 0,
         health: 100,
@@ -398,7 +398,7 @@ export const useGameStore = defineStore('game', () => {
     activeAreaCode.value = code
     civicEvents.value = []
     if (npcWorld.value) {
-      const initialized = createNpcAgents(npcWorld.value, seed.value)
+      const initialized = createLocalNpcAgents(npcWorld.value, seed.value, code)
       npcs.value = initialized.agents
       seed.value = initialized.seed
     }
