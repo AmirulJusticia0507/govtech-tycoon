@@ -87,7 +87,7 @@ const regionProvinceCode: Record<string, string> = {
   pusat: 'ID', aceh: '11', sumut: '12', sumbar: '13', riau: '14', jambi: '15', sumsel: '16', bengkulu: '17', lampung: '18', babel: '19', kepri: '21', dki: '31',
   jabar: '32', jateng: '33', diy: '34', jatim: '35', banten: '36', bali: '51', ntb: '52', ntt: '53', kalbar: '61', kalteng: '62', kalsel: '63',
   kaltim: '64', kaltara: '65', sulut: '71', sulteng: '72', sulsel: '73', sultra: '74', gorontalo: '75', sulbar: '76', maluku: '81', malut: '82',
-  papbar: '91', 'papbar-daya': '92', papua: '94', 'papua-selatan': '95', 'papua-tengah': '96', 'papua-pegunungan': '97',
+  papbar: '91', 'papbar-daya': '92', papua: '96', 'papua-selatan': '93', 'papua-tengah': '94', 'papua-pegunungan': '95',
 }
 
 const regionDataBase = 'https://raw.githubusercontent.com/dhanyyudi/wilayah-id/main/data-region-id'
